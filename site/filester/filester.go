@@ -106,6 +106,9 @@ func (f *Filester) parsePage(ctx context.Context, pageURL string, baseURL string
 
 	title := strings.TrimSpace(doc.Find(".folder-title").First().Text())
 	files, hasNext := extractFiles(doc, page)
+	for i := range files {
+		files[i].URL = baseURL + "/d/" + files[i].ID
+	}
 	return title, files, hasNext, nil
 }
 

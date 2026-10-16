@@ -111,6 +111,9 @@ func TestResolveAlbum(t *testing.T) {
 	if album.Files[0].Size != 431905062 {
 		t.Errorf("file Size = %d, want 431905062", album.Files[0].Size)
 	}
+	if want := ts.URL + "/f/ukoESVUMmJ0Fd"; album.Files[0].URL != want {
+		t.Errorf("file URL = %q, want %q", album.Files[0].URL, want)
+	}
 }
 
 func TestResolveAlbum_Empty(t *testing.T) {
@@ -159,6 +162,9 @@ func TestResolveFile(t *testing.T) {
 	}
 	if album.Files[0].Name != "34.mp4" {
 		t.Errorf("file name = %q, want 34.mp4", album.Files[0].Name)
+	}
+	if want := ts.URL + "/f/ukoESVUMmJ0Fd"; album.Files[0].URL != want {
+		t.Errorf("file URL = %q, want %q", album.Files[0].URL, want)
 	}
 }
 

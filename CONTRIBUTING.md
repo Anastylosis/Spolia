@@ -48,6 +48,7 @@ The handler should return typed errors from `site/site.go` whenever possible:
 
 - Prefer structured APIs over scraping when available.
 - Keep expiring CDN URLs out of `Album.Files`; resolve them in `DownloadRequest`.
+- Fill `File.URL` with the file's stable public page when the site has one; never a CDN link.
 - Store per-resolve download links on the handler when the site requires it.
 - Set realistic `DefaultConcurrency`, `DefaultResolveDelay`, and `DefaultDownloadDelay` values.
 - Preserve original filenames when possible; let the engine sanitize filesystem names.

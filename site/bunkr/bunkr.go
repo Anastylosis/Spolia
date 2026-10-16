@@ -122,6 +122,7 @@ func (b *Bunkr) resolveAlbum(ctx context.Context, id string) (*site.Album, error
 		Files: make([]site.File, 0, len(files)),
 	}
 	for _, f := range files {
+		f.file.URL = b.baseURL() + "/f/" + f.slug
 		album.Files = append(album.Files, f.file)
 	}
 	return album, nil
@@ -186,6 +187,7 @@ func (b *Bunkr) resolveFile(ctx context.Context, kind, slug string) (*site.Album
 			ID:   fileID,
 			Name: name,
 			Size: -1,
+			URL:  pageURL,
 		}},
 	}, nil
 }

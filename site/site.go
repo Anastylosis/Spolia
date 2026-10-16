@@ -22,6 +22,10 @@ type File struct {
 	ID   string
 	Name string
 	Size int64 // -1 if unknown
+	// URL is the file's own public page, for showing or sharing; empty when
+	// the site has none or the adapter does not fill it. Downloading never
+	// uses it — that goes through Site.DownloadRequest.
+	URL string
 }
 
 type Album struct {

@@ -69,6 +69,8 @@ type Album struct {
 }
 ```
 
+Each `File` carries an `ID`, `Name`, `Size` (`-1` when unknown) and, where the site has one, `URL`: the file's own public page, for showing or sharing a single file. Bunkr and Filester fill it; it is never used to download.
+
 `DownloadRequest` turns a `File` into a final HTTP request. This split lets handlers defer short-lived URL signing until the download starts.
 
 ## Engine

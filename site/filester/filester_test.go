@@ -85,6 +85,9 @@ func TestResolve_SinglePage(t *testing.T) {
 	if album.Files[0].Size != 2048 {
 		t.Errorf("file Size = %d, want 2048", album.Files[0].Size)
 	}
+	if want := ts.URL + "/d/ghi789"; album.Files[0].URL != want {
+		t.Errorf("file URL = %q, want %q", album.Files[0].URL, want)
+	}
 }
 
 func TestResolve_Pagination(t *testing.T) {
