@@ -104,12 +104,27 @@ func (f *Filester) parsePage(ctx context.Context, pageURL string, baseURL string
 		return "", nil, false, fmt.Errorf("filester: parse HTML: %w", err)
 	}
 
-	title := strings.TrimSpace(doc.Find(".folder-title").First().Text())
+	title := extractTitle(doc)
 	files, hasNext := extractFiles(doc, page)
 	for i := range files {
 		files[i].URL = baseURL + "/d/" + files[i].ID
 	}
 	return title, files, hasNext, nil
+}
+
+// extractTitle reads the folder name. The 2026 redesign dropped the
+// .folder-title class, so a plain h1 and then <title> are fallbacks.
+func extractTitle(doc *goquery.Document) string {
+	for _, sel := range []string{".folder-title", "h1"} {
+		if t := strings.TrimSpace(doc.Find(sel).First().Text()); t != "" {
+			return t
+		}
+	}
+	t := strings.TrimSpace(doc.Find("title").First().Text())
+	if i := strings.LastIndex(t, " | filester"); i > 0 {
+		t = t[:i]
+	}
+	return strings.TrimSpace(t)
 }
 
 var slugPattern = regexp.MustCompile(`/d/([a-zA-Z0-9_-]+)`)

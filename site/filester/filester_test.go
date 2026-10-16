@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
+
+	"github.com/PuerkitoBio/goquery"
 
 	"github.com/Anastylosis/MSD/site"
 )
@@ -87,6 +90,21 @@ func TestResolve_SinglePage(t *testing.T) {
 	}
 	if want := ts.URL + "/d/ghi789"; album.Files[0].URL != want {
 		t.Errorf("file URL = %q, want %q", album.Files[0].URL, want)
+	}
+}
+
+func TestExtractTitleAfterRedesign(t *testing.T) {
+	for name, page := range map[string]string{
+		"h1":    `<html><head><title>x | filester.me</title></head><body><h1 class="text-2xl">sample_folder</h1></body></html>`,
+		"title": `<html><head><title>sample_folder | filester.me</title></head><body></body></html>`,
+	} {
+		doc, err := goquery.NewDocumentFromReader(strings.NewReader(page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := extractTitle(doc); got != "sample_folder" {
+			t.Errorf("%s: title = %q, want sample_folder", name, got)
+		}
 	}
 }
 
