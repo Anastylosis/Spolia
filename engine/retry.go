@@ -63,9 +63,13 @@ func (rp RetryPolicy) backoff(attempt int, err error) time.Duration {
 
 type HTTPError struct {
 	StatusCode int
+	Host       string // CDN host that served the response, when known
 }
 
 func (e *HTTPError) Error() string {
+	if e.Host != "" {
+		return e.Host + ": HTTP " + http.StatusText(e.StatusCode)
+	}
 	return "HTTP " + http.StatusText(e.StatusCode)
 }
 

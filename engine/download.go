@@ -87,12 +87,12 @@ func (e *Engine) doDownload(ctx context.Context, s site.Site, file site.File, de
 		}
 		return errRangeReset
 	case http.StatusTooManyRequests:
-		return site.ErrRateLimited
+		return fmt.Errorf("%s: %w", req.URL.Host, site.ErrRateLimited)
 	case http.StatusNotFound:
-		return site.ErrNotFound
+		return fmt.Errorf("%s: %w", req.URL.Host, site.ErrNotFound)
 	default:
 		if resp.StatusCode >= 400 {
-			return &HTTPError{StatusCode: resp.StatusCode}
+			return &HTTPError{StatusCode: resp.StatusCode, Host: req.URL.Host}
 		}
 	}
 
