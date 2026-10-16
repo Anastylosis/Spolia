@@ -63,8 +63,12 @@ func (p *progressReporter) OnFileComplete(file site.File, err error) {
 	}
 
 	if err != nil {
+		// Exit, not Finish: Finish snaps the bar to max, which renders a failed
+		// transfer as 100% complete. Add64(0) re-renders in place so the bar
+		// freezes at the bytes actually received.
 		bar.Describe(truncateName(file.Name, 40) + " FAILED")
-		_ = bar.Finish()
+		_ = bar.Add64(0)
+		_ = bar.Exit()
 		fmt.Fprintf(os.Stderr, "%s: %v\n", file.Name, err)
 	} else {
 		_ = bar.Finish()
