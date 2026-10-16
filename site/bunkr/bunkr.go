@@ -26,7 +26,9 @@ const (
 )
 
 var (
-	idPattern           = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	// Album IDs are short opaque tokens, but file slugs are filenames and carry
+	// an extension ("...-iFmghq5S.mp4"), so dots must be allowed here.
+	idPattern           = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 	albumFilesPattern   = regexp.MustCompile(`(?s)window\.albumFiles\s*=\s*(\[.*?\]);`)
 	albumFileObjPattern = regexp.MustCompile(`(?s)\{(.*?)\}`)
 	fileIDPatterns      = []*regexp.Regexp{
@@ -514,6 +516,11 @@ func parseBunkrURL(rawURL string) (string, string, error) {
 		return "", "", fmt.Errorf("unsupported path")
 	}
 	if !idPattern.MatchString(id) {
+		return "", "", fmt.Errorf("invalid ID")
+	}
+	// The ID is interpolated into a request path, so reject anything that could
+	// walk out of it. A dot-only ID ("." or "..") is never a real slug.
+	if strings.Contains(id, "..") || strings.Trim(id, ".") == "" {
 		return "", "", fmt.Errorf("invalid ID")
 	}
 	return kind, id, nil

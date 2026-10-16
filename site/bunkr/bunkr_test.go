@@ -27,6 +27,18 @@ func TestMatch(t *testing.T) {
 		{"https://bunkr.cr/x/abc", false},
 		{"https://other.test/a/Z64Hzaqy", false},
 		{"not a url", false},
+
+		// File slugs are filenames, so they carry an extension. Rejecting the
+		// dot made every direct /f/ URL unroutable.
+		{"https://bunkr.cr/f/Happy-Birthday-I-Love-You-SO-Very-Much-IcCuLt2X-iFmghq5S.mp4", true},
+		{"https://bunkr.cr/f/clip_720p-aA9rTnNJ.mp4", true},
+		{"https://bunkr.cr/v/some.video.name-x1Y2z3.mp4", true},
+
+		// ...but a dot must not let the ID escape its path segment.
+		{"https://bunkr.cr/f/..", false},
+		{"https://bunkr.cr/f/.", false},
+		{"https://bunkr.cr/f/..%2F..%2Fetc%2Fpasswd", false},
+		{"https://bunkr.cr/f/a..b", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.url, func(t *testing.T) {
