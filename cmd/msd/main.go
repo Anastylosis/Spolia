@@ -19,14 +19,7 @@ import (
 	sitegofile "github.com/Anastylosis/MSD/site/gofile"
 	sitekemono "github.com/Anastylosis/MSD/site/kemono"
 
-	_ "github.com/Anastylosis/MSD/site/bunkr"
-	_ "github.com/Anastylosis/MSD/site/coomerfans"
-	_ "github.com/Anastylosis/MSD/site/cyberdrop"
-	_ "github.com/Anastylosis/MSD/site/filester"
-	_ "github.com/Anastylosis/MSD/site/instagram"
-	_ "github.com/Anastylosis/MSD/site/pixeldrain"
-	_ "github.com/Anastylosis/MSD/site/redgifs"
-	_ "github.com/Anastylosis/MSD/site/turbo"
+	_ "github.com/Anastylosis/MSD/site/all"
 )
 
 var (
