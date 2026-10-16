@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	stdhtml "html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -249,16 +250,18 @@ func extractAlbumFiles(doc *goquery.Document) []albumFile {
 }
 
 func extractAlbumTitle(doc *goquery.Document) string {
+	// Bunkr encodes titles twice ("Tom&amp;#39;s"), so one decode by the
+	// parser still leaves an entity behind; it would end up in the folder name.
 	if title := strings.TrimSpace(doc.Find(".sm\\:text-lg h1").First().Text()); title != "" {
-		return title
+		return stdhtml.UnescapeString(title)
 	}
 	if title := strings.TrimSpace(doc.Find("h1").First().Text()); title != "" {
-		return title
+		return stdhtml.UnescapeString(title)
 	}
 
 	title := strings.TrimSpace(doc.Find("title").First().Text())
 	title = strings.TrimSuffix(title, " | Bunkr")
-	return strings.TrimSpace(title)
+	return stdhtml.UnescapeString(strings.TrimSpace(title))
 }
 
 func extractFileTitle(doc *goquery.Document) string {

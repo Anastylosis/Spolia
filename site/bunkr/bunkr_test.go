@@ -116,6 +116,25 @@ func TestResolveAlbum(t *testing.T) {
 	}
 }
 
+func TestResolveAlbumDecodesDoubleEncodedTitle(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`<html><head><title>Tom&amp;#39;s Album | Bunkr</title></head><body>
+			<h1>Tom&amp;#39;s Album</h1>
+			<script>window.albumFiles = [{ id: 1 , original: "a.mp4", slug: "s1", size: 10 }];</script>
+			</body></html>`))
+	}))
+	defer ts.Close()
+
+	b := &Bunkr{HTTPClient: ts.Client(), BaseURL: ts.URL}
+	album, err := b.Resolve(context.Background(), "https://bunkr.cr/a/abc", "")
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if album.Name != "Tom's Album" {
+		t.Errorf("album Name = %q, want %q", album.Name, "Tom's Album")
+	}
+}
+
 func TestResolveAlbum_Empty(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("<html><body><h1>Empty</h1></body></html>"))
