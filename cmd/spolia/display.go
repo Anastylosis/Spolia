@@ -60,9 +60,6 @@ func (d *display) LinkResolved(r *run.LinkResult) {
 	if r.Owned > 0 {
 		notes = append(notes, fmt.Sprintf("%d in your library", r.Owned))
 	}
-	if r.NotVideo > 0 {
-		notes = append(notes, fmt.Sprintf("%d not videos", r.NotVideo))
-	}
 	if len(notes) > 0 {
 		_, _ = fmt.Fprintf(&b, " (skipping %s)", strings.Join(notes, ", "))
 	}

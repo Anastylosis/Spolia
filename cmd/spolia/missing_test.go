@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Anastylosis/Spolia/internal/config"
@@ -26,7 +27,7 @@ func TestMissingFilter(t *testing.T) {
 	for _, tt := range []struct {
 		maybe bool
 		want  []string
-	}{{false, []string{"3"}}, {true, []string{"2", "3"}}} {
+	}{{false, []string{"3", "4"}}, {true, []string{"2", "3", "4"}}} {
 		f, err := missingFilter(context.Background(), dir, config.LibraryConfig{}, "", tt.maybe, io.Discard)
 		if err != nil {
 			t.Fatalf("missingFilter: %v", err)
@@ -39,11 +40,11 @@ func TestMissingFilter(t *testing.T) {
 		for _, file := range fr.Album.Files {
 			got = append(got, file.ID)
 		}
-		if len(got) != len(tt.want) || got[0] != tt.want[0] {
+		if strings.Join(got, ",") != strings.Join(tt.want, ",") {
 			t.Errorf("maybe=%v: kept %v, want %v", tt.maybe, got, tt.want)
 		}
-		if fr.Owned != 1 || fr.NotVideo != 1 || len(fr.Maybe) != 1 {
-			t.Errorf("owned %d, notVideo %d, maybe %d; want 1, 1, 1", fr.Owned, fr.NotVideo, len(fr.Maybe))
+		if fr.Owned != 1 || len(fr.Maybe) != 1 {
+			t.Errorf("owned %d, maybe %d; want 1 and 1", fr.Owned, len(fr.Maybe))
 		}
 	}
 }

@@ -44,7 +44,6 @@ type linkJSON struct {
 	Failed     int         `json:"failed"`
 	Duplicates int         `json:"duplicates"`
 	Owned      int         `json:"owned"`
-	NotVideo   int         `json:"notVideo"`
 	Maybe      []maybeJSON `json:"maybe,omitempty"`
 	Bytes      int64       `json:"bytes"`
 	Failures   []fileJSON  `json:"failures,omitempty"`
@@ -100,7 +99,7 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 	out := linkJSON{
 		URL: r.Link.URL, Site: r.Site, Status: r.Status,
 		Files: r.Files, Downloaded: r.Downloaded, Present: r.Present, Failed: r.Failed,
-		Duplicates: r.Duplicates, Owned: r.Owned, NotVideo: r.NotVideo, Bytes: r.Bytes,
+		Duplicates: r.Duplicates, Owned: r.Owned, Bytes: r.Bytes,
 		Elapsed: r.Elapsed.Seconds(),
 	}
 	if r.Album != nil {

@@ -41,7 +41,6 @@ type LinkResult struct {
 	Files      int // files this link was asked to fetch, after the skips below
 	Duplicates int // already handled by an earlier link of this run
 	Owned      int // in the library already (Filter)
-	NotVideo   int // left out by Filter, which judges videos only
 	Maybe      []Judged
 
 	engine.Result
@@ -65,7 +64,6 @@ type Filter func(ctx context.Context, siteName string, album *site.Album) (Filte
 type FilterResult struct {
 	Album    *site.Album // what is left to fetch
 	Owned    int
-	NotVideo int
 	Maybe    []Judged // possibly owned; fetched only if still in Album
 }
 
@@ -186,7 +184,7 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 			done()
 			return
 		}
-		album, res.Owned, res.NotVideo, res.Maybe = fr.Album, fr.Owned, fr.NotVideo, fr.Maybe
+		album, res.Owned, res.Maybe = fr.Album, fr.Owned, fr.Maybe
 	}
 	res.Files = len(album.Files)
 

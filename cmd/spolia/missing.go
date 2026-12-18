@@ -86,7 +86,7 @@ func missingFilter(ctx context.Context, src string, lc config.LibraryConfig, per
 		fr := run.FilterResult{Album: &keep}
 		for _, f := range album.Files {
 			if !library.IsVideo(f.Name) {
-				fr.NotVideo++
+				keep.Files = append(keep.Files, f)
 				continue
 			}
 			m := ix.Match(f.Name, max(f.Size, 0))

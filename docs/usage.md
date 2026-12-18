@@ -119,8 +119,9 @@ which removes look-alike titles from everyone else. Use it when an album
 belongs to one performer. Owned matches still check the whole library, so a
 file whose scene lacks the performer tag still counts as owned.
 
-`--missing` judges videos only: other files (images, archives) are left out and
-counted. For a folder library, a video's `.spolia.json` record adds the name the
+`--missing` judges videos only, since a library holds videos: other files
+(images, archives) are downloaded as usual, and files already on disk are
+skipped as always. For a folder library, a video's `.spolia.json` record adds the name the
 site gave it, so a file renamed after download is still recognised.
 
 The library is read once per run. Configure it in the config file:
