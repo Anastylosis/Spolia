@@ -46,14 +46,13 @@ func TestPawchiveDownloadURLs(t *testing.T) {
 		t.Fatalf("parseUserURL: %v", err)
 	}
 
-	got := k.dataURL("/24/0e/hash.png", "Sample 1.png", userURL)
+	got := k.dataURL("/24/0e/hash.png", "Sample 1.png", userURL, false)
 	want := "https://file.pawchive.pw/data/24/0e/hash.png?f=Sample+1.png"
 	if got != want {
 		t.Errorf("data URL = %q, want %q", got, want)
 	}
 
-	k.UseThumbnails = true
-	got = k.dataURL("/24/0e/hash.png", "Sample 1.png", userURL)
+	got = k.dataURL("/24/0e/hash.png", "Sample 1.png", userURL, true)
 	want = "https://img.pawchive.pw/thumbnail/data/24/0e/hash.png"
 	if got != want {
 		t.Errorf("thumbnail URL = %q, want %q", got, want)
@@ -202,9 +201,14 @@ func TestResolve_ThumbnailMode(t *testing.T) {
 		HTTPClient:       ts.Client(),
 		BaseURL:          ts.URL,
 		ThumbnailBaseURL: "https://thumb.test",
-		UseThumbnails:    true,
 	}
-	album, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", site.Options{})
+	album, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", site.Options{Thumbnails: true})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if f := album.Files[0]; !strings.HasSuffix(f.ID, ":thumbnail") || !strings.Contains(f.Name, " (thumbnail)") {
+		t.Errorf("thumbnail file = %q / %q: want its own ID and name, apart from the original", f.ID, f.Name)
+	}
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

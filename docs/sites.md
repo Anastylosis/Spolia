@@ -138,7 +138,7 @@ Notes:
 - Resolves creator archives from API endpoints.
 - Writes `post-links.txt`.
 - Default downloads use original attachment files.
-- `--kemono-thumbnails` downloads thumbnail URLs instead.
+- `--thumbnails` downloads thumbnail URLs instead, named `... (thumbnail).ext`.
 
 Filename pattern:
 
@@ -175,6 +175,8 @@ Notes:
 - Uses a Redgifs temporary bearer token automatically.
 - Downloads the best video URL exposed by the API, preferring `hd`, then `sd`,
   then `silent`.
+- `--thumbnails` downloads the poster image instead, named
+  `YYYYMMDD_username_id (thumbnail).jpg`.
 - Writes `post-links.txt`.
 
 Filename pattern:

@@ -67,6 +67,6 @@ sites:
     #   GOFILE_TOKEN
     account_token: ""
 
-# Site-specific CLI flags that intentionally remain flags:
-#   --kemono-thumbnails   Download Kemono/Pawchive thumbnails instead of full
-#                         attachment files.
+# Flags that intentionally have no config key:
+#   --thumbnails   Download previews instead of originals from creator sites
+#                  that have them (Kemono/Pawchive, Redgifs).

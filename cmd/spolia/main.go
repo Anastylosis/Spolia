@@ -24,7 +24,6 @@ import (
 	"github.com/Anastylosis/Spolia/layout"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
-	sitekemono "github.com/Anastylosis/Spolia/site/kemono"
 
 	_ "github.com/Anastylosis/Spolia/site/all"
 )
@@ -94,7 +93,9 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	f.String("performer", "", "with --missing, compare near matches only against this performer's entries")
 	f.Bool("dry-run", false, "list files and where they would go, without downloading")
 	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
-	f.Bool("kemono-thumbnails", false, "download Kemono thumbnails instead of original attachment files")
+	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Pawchive, Redgifs)")
+	f.Bool("kemono-thumbnails", false, "")
+	_ = f.MarkHidden("kemono-thumbnails")
 	f.CountP("debug", "d", "debug output to stderr (repeat for more)")
 
 	if err := rootCmd.Execute(); err != nil {
@@ -161,7 +162,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		_, _ = fmt.Fprintf(stderr, "Skipping %d repeated link(s).\n", repeated)
 	}
 
-	configureSites(cmd, cfg)
+	configureSites(cfg)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -295,25 +296,22 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link
 		}
 		links = append(links, input.Link{URL: a, From: fmt.Sprintf("argument %d", i+1)})
 	}
+	thumbs, _ := cmd.Flags().GetBool("thumbnails")
+	oldThumbs, _ := cmd.Flags().GetBool("kemono-thumbnails")
 	for i := range links {
 		if links[i].Options.Password == "" {
 			links[i].Options.Password = password
 		}
+		links[i].Options.Thumbnails = thumbs || oldThumbs
 	}
 	return links, nil
 }
 
 // configureSites applies config to the shared handler instances.
-func configureSites(cmd *cobra.Command, cfg *config.Config) {
-	thumbs, _ := cmd.Flags().GetBool("kemono-thumbnails")
+func configureSites(cfg *config.Config) {
 	for _, s := range site.List() {
-		switch h := s.(type) {
-		case *sitegofile.Gofile:
+		if h, ok := s.(*sitegofile.Gofile); ok {
 			h.SetAccountToken(cfg.Sites.Gofile.AccountToken)
-		case *sitekemono.Kemono:
-			if thumbs {
-				h.UseThumbnails = true
-			}
 		}
 	}
 }

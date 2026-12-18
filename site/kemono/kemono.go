@@ -36,7 +36,6 @@ type Kemono struct {
 	HTTPClient       *http.Client
 	BaseURL          string
 	ThumbnailBaseURL string
-	UseThumbnails    bool
 }
 
 func (k *Kemono) Name() string { return "kemono" }
@@ -46,7 +45,7 @@ func (k *Kemono) Match(rawURL string) bool {
 	return err == nil
 }
 
-func (k *Kemono) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
+func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
 	userURL, err := parseUserURL(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("kemono: %w: %s", site.ErrNotFound, rawURL)
@@ -76,7 +75,7 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, _ site.Options) (*s
 			if meta.URL != "" {
 				album.PostLinks = append(album.PostLinks, meta.URL)
 			}
-			k.addPostFiles(album, post, meta, userURL)
+			k.addPostFiles(album, post, meta, userURL, opts.Thumbnails)
 		}
 		if len(posts) < pageSize {
 			break
@@ -134,7 +133,7 @@ func postMeta(post postResponse, userURL *userURL) *site.Post {
 	return meta
 }
 
-func (k *Kemono) addPostFiles(album *site.Album, post postResponse, meta *site.Post, userURL *userURL) {
+func (k *Kemono) addPostFiles(album *site.Album, post postResponse, meta *site.Post, userURL *userURL, thumbs bool) {
 	seen := make(map[string]struct{})
 	files := append([]kemonoFile(nil), post.Attachments...)
 	if post.File.Path != "" || post.File.Name != "" {
@@ -158,7 +157,12 @@ func (k *Kemono) addPostFiles(album *site.Album, post postResponse, meta *site.P
 		index := len(seen)
 		id := post.ID + ":" + f.Path
 		fileName := postFileName(post, index, name)
-		link := k.dataURL(f.Path, name, userURL)
+		link := k.dataURL(f.Path, name, userURL, thumbs)
+		if thumbs {
+			id += ":thumbnail"
+			ext := path.Ext(fileName)
+			fileName = strings.TrimSuffix(fileName, ext) + " (thumbnail)" + ext
+		}
 
 		album.Files = append(album.Files, site.File{
 			ID:   id,
@@ -211,9 +215,9 @@ func (k *Kemono) baseURL(userURL *userURL) string {
 	return defaultBaseURL
 }
 
-func (k *Kemono) dataURL(filePath, name string, userURL *userURL) string {
+func (k *Kemono) dataURL(filePath, name string, userURL *userURL, thumbs bool) string {
 	filePath = "/" + strings.TrimLeft(filePath, "/")
-	if k.UseThumbnails {
+	if thumbs {
 		return k.thumbnailBaseURL(userURL) + "/thumbnail/data" + filePath
 	}
 	link := k.dataBaseURL(userURL) + "/data" + filePath

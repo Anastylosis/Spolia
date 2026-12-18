@@ -49,7 +49,7 @@ func (r *Redgifs) Match(rawURL string) bool {
 	return parseRedgifsURL(rawURL) != nil
 }
 
-func (r *Redgifs) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
+func (r *Redgifs) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
 	ref := parseRedgifsURL(rawURL)
 	if ref == nil {
 		return nil, fmt.Errorf("redgifs: %w: %s", site.ErrNotFound, rawURL)
@@ -57,15 +57,15 @@ func (r *Redgifs) Resolve(ctx context.Context, rawURL string, _ site.Options) (*
 
 	switch ref.kind {
 	case "user":
-		return r.resolveListing(ctx, ref, "/v2/users/"+url.PathEscape(ref.id)+"/search")
+		return r.resolveListing(ctx, ref, "/v2/users/"+url.PathEscape(ref.id)+"/search", opts)
 	case "niche":
-		return r.resolveListing(ctx, ref, "/v2/niches/"+url.PathEscape(ref.id)+"/gifs")
+		return r.resolveListing(ctx, ref, "/v2/niches/"+url.PathEscape(ref.id)+"/gifs", opts)
 	default:
 		return nil, fmt.Errorf("redgifs: %w: %s", site.ErrNotFound, rawURL)
 	}
 }
 
-func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath string) (*site.Album, error) {
+func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath string, opts site.Options) (*site.Album, error) {
 	album := &site.Album{
 		ID:   ref.kind + "-" + ref.id,
 		Name: "redgifs-" + ref.kind + "-" + ref.id,
@@ -89,7 +89,12 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 			}
 			seen[gif.ID] = struct{}{}
 
-			downloadURL := gif.downloadURL()
+			id, name, downloadURL := gif.ID, gif.fileName(), gif.downloadURL()
+			if opts.Thumbnails {
+				downloadURL = gif.posterURL()
+				id = gif.ID + ":thumbnail"
+				name = gif.fileNameFor(downloadURL, " (thumbnail)")
+			}
 			if downloadURL == "" {
 				continue
 			}
@@ -100,8 +105,8 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 			}
 			album.PostLinks = append(album.PostLinks, meta.URL)
 			album.Files = append(album.Files, site.File{
-				ID:   gif.ID,
-				Name: gif.fileName(),
+				ID:   id,
+				Name: name,
 				Size: -1,
 				URL:  meta.URL,
 				Post: meta,
@@ -339,7 +344,18 @@ func (g gifResponse) downloadURL() string {
 	return ""
 }
 
+func (g gifResponse) posterURL() string {
+	if g.URLs.Poster != "" {
+		return g.URLs.Poster
+	}
+	return g.URLs.Thumbnail
+}
+
 func (g gifResponse) fileName() string {
+	return g.fileNameFor(g.downloadURL(), "")
+}
+
+func (g gifResponse) fileNameFor(link, suffix string) string {
 	parts := []string{}
 	if date := gifDate(g.CreateDate); date != "" {
 		parts = append(parts, date)
@@ -356,12 +372,12 @@ func (g gifResponse) fileName() string {
 	}
 
 	ext := ".mp4"
-	if u, err := url.Parse(g.downloadURL()); err == nil {
+	if u, err := url.Parse(link); err == nil {
 		if pathExt := path.Ext(u.Path); pathExt != "" {
 			ext = pathExt
 		}
 	}
-	return name + ext
+	return name + suffix + ext
 }
 
 type gifURLs struct {

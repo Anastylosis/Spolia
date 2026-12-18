@@ -240,3 +240,13 @@ func writeJSON(t *testing.T, w http.ResponseWriter, value any) {
 		t.Fatalf("encode response: %v", err)
 	}
 }
+
+func TestThumbnailName(t *testing.T) {
+	g := gifResponse{ID: "abc", CreateDate: 1704153600, UserName: "jane", URLs: gifURLs{HD: "https://media.redgifs.com/Abc.mp4", Poster: "https://media.redgifs.com/Abc-poster.jpg"}}
+	if got := g.fileNameFor(g.posterURL(), " (thumbnail)"); got != "20240102_jane_abc (thumbnail).jpg" {
+		t.Errorf("thumbnail name = %q", got)
+	}
+	if got := g.fileName(); got != "20240102_jane_abc.mp4" {
+		t.Errorf("name = %q", got)
+	}
+}

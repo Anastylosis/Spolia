@@ -41,6 +41,9 @@ func (k Kind) String() string {
 // Options carries per-link input to Resolve.
 type Options struct {
 	Password string
+	// Thumbnails asks creator handlers for previews instead of originals,
+	// where the site has them.
+	Thumbnails bool
 }
 
 type Limits struct {

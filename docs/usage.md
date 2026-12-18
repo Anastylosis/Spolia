@@ -31,7 +31,7 @@ Technical reference for running `spolia`.
 | `--performer` | name | none | With `--missing`, compare near matches only against this performer's entries. |
 | `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
 | `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
-| `--kemono-thumbnails` | bool | false | Download Kemono/Pawchive thumbnails instead of original attachment files. |
+| `--thumbnails` | bool | false | Download previews instead of originals from creator sites that have them: Kemono/Pawchive thumbnails and Redgifs posters. Preview files get their own names (` (thumbnail)` before the extension), so they never stand in for the originals. `--kemono-thumbnails` still works as an alias. |
 | `--debug`, `-d` | count | 0 | Enable debug logs on stderr. Stackable. |
 | `--help`, `-h` | bool | false | Show command help. |
 | `--version` | bool | false | Print version, commit, and build date. |
@@ -195,10 +195,10 @@ sites:
     account_token: token
 ```
 
-Download Kemono/Pawchive thumbnails:
+Download previews instead of originals:
 
 ```bash
-spolia --kemono-thumbnails 'https://pawchive.pw/patreon/user/<id>'
+spolia --thumbnails 'https://pawchive.pw/patreon/user/<id>'
 ```
 
 Reduce pressure on a site:
