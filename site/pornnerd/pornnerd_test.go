@@ -201,11 +201,15 @@ func TestLoginStaysHome(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	f := newFake(t, map[string]string{
-		"/members/new/videos.php?p=1": `<html><body>There are no videos for this site.</body></html>`,
+		"/members/new/videos.php?p=1":              `<html><body>There are no videos for this site.</body></html>`,
+		"/members/new/videos.php?action=view&id=1": `<html><body><h2></h2></body></html>`,
 	})
 	p := f.handler()
 	if _, err := p.Resolve(context.Background(), f.ts.URL+"/members/new/", site.Options{}); !errors.Is(err, site.ErrNotFound) {
 		t.Errorf("empty site: err = %v, want ErrNotFound", err)
+	}
+	if _, err := p.Resolve(context.Background(), f.ts.URL+"/members/new/videos.php?action=view&id=1", site.Options{}); !errors.Is(err, site.ErrNotFound) {
+		t.Errorf("a scene the site no longer offers: err = %v, want ErrNotFound", err)
 	}
 	p.SetLogin(testUser, "wrong")
 	if _, err := p.Resolve(context.Background(), f.ts.URL+"/members/new/", site.Options{}); !errors.Is(err, site.ErrAuthRequired) || strings.Contains(err.Error(), "wrong") {

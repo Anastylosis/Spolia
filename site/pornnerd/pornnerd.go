@@ -344,7 +344,7 @@ func postID(root *url.URL, id string) string {
 	return key + ":" + id
 }
 
-var errNoVideo = errors.New("scene has no download")
+var errNoVideo = fmt.Errorf("%w: the scene has no download", site.ErrNotFound)
 
 type rendition struct {
 	url    string

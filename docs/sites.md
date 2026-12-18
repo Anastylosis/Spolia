@@ -216,6 +216,9 @@ Notes:
   creator pages.
 - Requests are a second apart, to be gentle with a paid account.
 - Sites with no videos say so with a not-found error.
+- A members area lists only its recent scenes (Wicked Sexy Melanie: 106, back
+  to January 2026, as of December 2026). Older scenes are not reachable from
+  the members area, so Spolia cannot fetch them either.
 
 ## Redgifs
 
