@@ -77,6 +77,38 @@ func TestDeadLinks(t *testing.T) {
 	}
 }
 
+func TestFollows(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	if err := d.Follow("https://x/a", "https://x/a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Follow("https://x/b", "https://x/b password=p"); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Follow("https://x/a", "https://x/a password=new")
+	_ = d.Begin("x", "https://x/a", "")
+	_ = d.Finish("x", "https://x/a", nil)
+	_, _, _ = d.LinkNotFound("x", "https://x/b")
+
+	f, err := d.Follows()
+	if err != nil || len(f) != 2 {
+		t.Fatalf("follows: %v %v", f, err)
+	}
+	if f[0].Line != "https://x/a password=new" || f[0].LastDone.IsZero() || f[1].NotFoundRuns != 1 {
+		t.Errorf("follows = %+v", f)
+	}
+	if ok, _ := d.Unfollow("https://x/a"); !ok {
+		t.Error("unfollow of a followed link reports false")
+	}
+	if ok, _ := d.Unfollow("https://x/zzz"); ok {
+		t.Error("unfollow of an unknown link reports true")
+	}
+}
+
 func TestConcurrentWriters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.db")
 	a, err := Open(path)

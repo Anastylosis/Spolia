@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // testEnv points the environment at temporary directories and reports where
@@ -342,5 +344,27 @@ func TestLoginResolve(t *testing.T) {
 		if err != nil || u != tt.user || p != tt.pass {
 			t.Errorf("%+v: got %q %q %v, want %q %q", tt.l, u, p, err, tt.user, tt.pass)
 		}
+	}
+}
+
+func TestExampleMatchesRepoCopy(t *testing.T) {
+	repo, err := os.ReadFile(filepath.Join("..", "..", "config.example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(repo) != string(Example) {
+		t.Error("config.example.yaml and internal/config/example.yaml differ; copy one over the other")
+	}
+	var cfg Config
+	if err := yaml.Unmarshal(Example, &cfg); err != nil {
+		t.Errorf("the example does not parse: %v", err)
+	}
+}
+
+func TestLoad_BrokenConfigIsAnError(t *testing.T) {
+	env := newTestEnv(t)
+	env.writeConfig(t, "download_dir: a\ndownload_dir: b\n")
+	if _, err := Load(); err == nil {
+		t.Error("a config that does not parse must be an error, not silently ignored")
 	}
 }

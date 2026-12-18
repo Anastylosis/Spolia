@@ -76,3 +76,21 @@ Summary line, always last:
 | `transport` | A request failed; see `httpStatus`. |
 | `interrupted` | The run was stopped. |
 | `error` | Anything else; read `message`. |
+
+## Other commands
+
+`spolia sync --format json` writes the same link lines and summary as a
+download run (`"command":"download"`).
+
+`spolia doctor --format json` writes one envelope whose result lists the
+checks; `ok` is false, and the exit code 1, when any failed:
+
+```json
+{"formatVersion":1,"command":"doctor","type":"result","ok":true,"result":[{"name":"config","ok":true,"detail":"/home/me/.config/spolia/config.yaml"},{"name":"login pornnerd","ok":true,"detail":"the members area accepted the login"}],"error":null}
+```
+
+`spolia following --format json` lists the follow list:
+
+```json
+{"formatVersion":1,"command":"following","type":"result","ok":true,"result":[{"url":"https://kemono.cr/patreon/user/1","added":"2026-12-18T10:00:00Z","lastDone":"2026-12-18T11:00:00Z"}],"error":null}
+```

@@ -40,6 +40,11 @@ CREATE TABLE IF NOT EXISTS posts (
 	post_id TEXT NOT NULL,
 	PRIMARY KEY (site, url, post_id)
 );
+CREATE TABLE IF NOT EXISTS follows (
+	url   TEXT NOT NULL PRIMARY KEY,
+	line  TEXT NOT NULL,
+	added TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS dead (
 	site  TEXT NOT NULL,
 	url   TEXT NOT NULL,
@@ -235,6 +240,69 @@ func (d *DB) LinkFound(siteName, url string) error {
 	}
 	_, err := d.db.Exec(`DELETE FROM dead WHERE site = ? AND url = ?`, siteName, url)
 	return err
+}
+
+// Followed is one link on the follow list.
+type Followed struct {
+	URL   string
+	Line  string // the link as a links-file line, options included
+	Added time.Time
+	// Last run of the link, if any: when it finished cleanly, and how many
+	// runs in a row it has not been found.
+	LastDone     time.Time
+	NotFoundRuns int
+}
+
+// Follow adds a link, or replaces its options.
+func (d *DB) Follow(url, line string) error {
+	if d == nil || d.db == nil || d.readOnly {
+		return errors.New("the follow list needs the state")
+	}
+	_, err := d.db.Exec(`INSERT INTO follows (url, line, added) VALUES (?, ?, ?)
+		ON CONFLICT (url) DO UPDATE SET line = excluded.line`, url, line, now())
+	return err
+}
+
+// Unfollow removes a link and reports whether it was followed.
+func (d *DB) Unfollow(url string) (bool, error) {
+	if d == nil || d.db == nil || d.readOnly {
+		return false, errors.New("the follow list needs the state")
+	}
+	r, err := d.db.Exec(`DELETE FROM follows WHERE url = ?`, url)
+	if err != nil {
+		return false, err
+	}
+	n, _ := r.RowsAffected()
+	return n > 0, nil
+}
+
+// Follows lists the follow list in the order links were added.
+func (d *DB) Follows() ([]Followed, error) {
+	if d == nil || d.db == nil {
+		return nil, nil
+	}
+	rows, err := d.db.Query(`SELECT f.url, f.line, f.added,
+			COALESCE(MAX(l.last_done), ''), COALESCE(MAX(x.runs), 0)
+		FROM follows f
+		LEFT JOIN links l ON l.url = f.url
+		LEFT JOIN dead x ON x.url = f.url
+		GROUP BY f.url ORDER BY f.added, f.url`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Followed
+	for rows.Next() {
+		var f Followed
+		var added, done string
+		if err := rows.Scan(&f.URL, &f.Line, &added, &done, &f.NotFoundRuns); err != nil {
+			return nil, err
+		}
+		f.Added, _ = time.Parse(time.RFC3339, added)
+		f.LastDone, _ = time.Parse(time.RFC3339, done)
+		out = append(out, f)
+	}
+	return out, rows.Err()
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }

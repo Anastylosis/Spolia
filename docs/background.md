@@ -2,7 +2,9 @@
 
 Spolia is a command-line downloader, not a resident daemon. To keep an album or
 Instagram profile up to date, schedule Spolia to run periodically with the same URL
-list. The recipes below pass `--new`: Spolia then fetches only files no earlier
+list. The simplest schedule is `spolia sync` over a follow list
+(`spolia follow <url>`; see [usage.md](usage.md#following-links)). The recipes
+below run a URL file instead and pass `--new`: Spolia then fetches only files no earlier
 run fetched, even after you moved them into your library, and creator listings
 stop at the posts the last run saw (see [state.md](state.md)). Partial files are
 resumed.

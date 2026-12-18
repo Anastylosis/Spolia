@@ -6,6 +6,8 @@ Technical reference for running `spolia`.
 - [Several links](#several-links)
 - [Only what you are missing](#only-what-you-are-missing)
 - [Only what is new](#only-what-is-new)
+- [Following links](#following-links)
+- [Checking the setup](#checking-the-setup)
 - [Examples](#examples)
 - [Output behavior](#output-behavior)
 - [Resume behavior](#resume-behavior)
@@ -167,6 +169,40 @@ filters; [state.md](state.md#--new) explains when, and why `--full` is worth
 running now and then.
 
 `--since`, `--until` and `--type` work without `--new` too.
+
+## Following Links
+
+Keep the links you want to stay up to date with in Spolia instead of a links
+file:
+
+```bash
+spolia follow 'https://kemono.cr/patreon/user/<id>' 'https://www.wickedsexymelanie.com/members/new/'
+spolia follow -i links.txt              # a links file, options and all
+spolia following                        # the list, with each link's last clean run
+spolia unfollow 'https://kemono.cr/patreon/user/<id>'
+spolia sync                             # fetch what is new on every followed link
+```
+
+`sync` is a download run over the follow list with `--new` always on, and it
+takes the same flags as a download (`-o`, `--type`, `--quality`, `--dry-run`,
+`--format json`, ...). It is the command to schedule; [background.md](background.md)
+has timers. The follow list lives in the [state](state.md), so `--state`
+picks which one. `following` also shows links that keep coming back not found,
+so they are easy to unfollow.
+
+## Checking the Setup
+
+```bash
+spolia config path     # where the config file is (or would be)
+spolia config init     # write a commented starter config there (--force to replace one)
+spolia doctor          # check everything a run needs
+```
+
+`doctor` checks that the config parses, the output folder is writable, the
+state opens, every `cookies:` file reads and still holds valid cookies, each
+configured login is accepted by its site (one request), and a configured Stash
+or Cove answers. It changes nothing and exits 1 when a check fails;
+`--format json` lists the checks for scripts.
 
 ## Examples
 

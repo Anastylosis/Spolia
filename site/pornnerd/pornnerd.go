@@ -64,6 +64,22 @@ func (p *PornNerd) login() (string, string) {
 
 func (p *PornNerd) Name() string { return "pornnerd" }
 
+// CheckLogin asks one members area whether the login works.
+func (p *PornNerd) CheckLogin(ctx context.Context) error {
+	if user, _ := p.login(); user == "" {
+		return fmt.Errorf("pornnerd: %w: no login configured", site.ErrAuthRequired)
+	}
+	nw := p.network()
+	if len(nw) == 0 {
+		return errors.New("pornnerd: no sites")
+	}
+	resp, err := p.get(ctx, http.MethodGet, nw[len(nw)-1].Root+"videos.php")
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
 func (p *PornNerd) Limits() site.Limits {
 	return site.Limits{Concurrency: 2, ResolveDelay: pace, DownloadDelay: pace}
 }

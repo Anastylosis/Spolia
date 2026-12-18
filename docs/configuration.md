@@ -14,7 +14,8 @@ Create one from the template:
 
 ```bash
 mkdir -p ~/.config/spolia
-cp config.example.yaml ~/.config/spolia/config.yaml
+spolia config init       # writes the starter config where Spolia looks for it
+# or: cp config.example.yaml ~/.config/spolia/config.yaml
 chmod 600 ~/.config/spolia/config.yaml
 ```
 

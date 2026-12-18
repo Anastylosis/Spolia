@@ -1,6 +1,7 @@
 package config
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -111,16 +112,32 @@ func defaults() Config {
 func Load() (*Config, error) {
 	cfg := defaults()
 
-	readFile(&cfg)
+	if err := readFile(&cfg); err != nil {
+		return nil, err
+	}
 	applyEnv(&cfg)
 	cfg.DownloadDir = ExpandPath(cfg.DownloadDir)
 	return &cfg, nil
 }
 
-func readFile(cfg *Config) {
+// Example is the commented starter config that spolia config init writes.
+//
+//go:embed example.yaml
+var Example []byte
+
+// Path is where Spolia reads its config file.
+func Path() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		return
+		return "", err
+	}
+	return filepath.Join(dir, "spolia", "config.yaml"), nil
+}
+
+func readFile(cfg *Config) error {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return nil
 	}
 	path := filepath.Join(dir, "spolia", "config.yaml")
 	data, err := os.ReadFile(path)
@@ -130,9 +147,13 @@ func readFile(cfg *Config) {
 			cfg.Notices = append(cfg.Notices, fmt.Sprintf("read the old msd config %s; move it to %s", old, path))
 		}
 	}
-	if err == nil {
-		_ = yaml.Unmarshal(data, cfg)
+	if err != nil {
+		return nil
 	}
+	if err := yaml.Unmarshal(data, cfg); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
 }
 
 func applyEnv(cfg *Config) {

@@ -202,6 +202,20 @@ Fetch only what is new since the last run, even after you moved the files:
 spolia --new -i creators.txt
 ```
 
+Or follow links and sync them on a schedule:
+
+```bash
+spolia follow 'https://kemono.cr/patreon/user/<id>'
+spolia sync
+```
+
+Check your setup, and write a starter config:
+
+```bash
+spolia config init
+spolia doctor
+```
+
 Fetch only the videos your Stash, Cove or video folder does not have yet:
 
 ```bash
@@ -256,7 +270,7 @@ Optional YAML config lives at:
 | macOS | `~/Library/Application Support/spolia/config.yaml` |
 | Windows | `%APPDATA%\spolia\config.yaml` |
 
-Start from [config.example.yaml](config.example.yaml):
+Write a starter config with `spolia config init`, or start from [config.example.yaml](config.example.yaml):
 
 ```bash
 mkdir -p ~/.config/spolia

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/config"
@@ -72,7 +73,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var err error
-			code, err = download(cmd, args, stdin, stdout, stderr, &ran)
+			code, err = download(cmd, args, stdin, stdout, stderr, &ran, nil)
 			return err
 		},
 	}
@@ -83,34 +84,9 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	rootCmd.SetErr(stderr)
 
 	f := rootCmd.Flags()
-	f.StringArrayP("input", "i", nil, "read links from a file, one per line ('-' for stdin); repeatable")
-	f.StringP("output", "o", "", "download directory")
-	f.IntP("concurrency", "c", 0, "max concurrent downloads per site")
-	f.Int("max-connections", 0, fmt.Sprintf("max downloads at once across all sites (default %d)", defaultMaxConnections))
-	f.String("request-delay", "", "delay between requests (e.g. 5s)")
-	f.String("password", "", "password for links that do not carry their own")
-	f.StringArray("cookies", nil, "a cookies.txt exported from your browser, for sites that need your login; repeatable")
-	f.Bool("no-resume", false, "don't resume partial downloads")
-	f.String("layout", "", "where files go under the output directory, e.g. '{site}/{album}/{file}'")
-	f.Bool("no-records", false, "don't write a .spolia.json source record beside each file")
-	f.String("missing", "", "fetch only videos your library lacks: --missing (configured library), --missing=stash, --missing=cove or --missing=DIR")
-	f.Lookup("missing").NoOptDefVal = fromConfig
-	f.Bool("maybe", false, "with --missing, also fetch videos that only resemble a library entry")
-	f.String("performer", "", "with --missing, compare near matches only against this performer's entries")
-	f.Bool("new", false, "skip files any earlier run fetched, even if they have moved, and stop creator listings at posts fetched before")
-	f.Bool("full", false, "with --new, walk every creator listing to the end instead of stopping at posts fetched before")
-	f.String("since", "", "only creator posts from this date on (YYYY-MM-DD)")
-	f.String("until", "", "only creator posts up to and including this date (YYYY-MM-DD)")
-	f.StringSlice("type", nil, "only these kinds of file: video, image, other (comma-separated)")
-	f.String("state", "", "the state file that remembers what was fetched (default in your data folder)")
-	f.Bool("no-state", false, "neither read nor write the state")
-	f.Bool("dry-run", false, "list files and where they would go, without downloading")
-	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
-	f.String("quality", "", "for studio sites: best (default), smallest, or the largest at most this tall, e.g. 720")
-	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Pawchive, Redgifs)")
-	f.Bool("kemono-thumbnails", false, "")
-	_ = f.MarkHidden("kemono-thumbnails")
-	f.CountP("debug", "d", "debug output to stderr (repeat for more)")
+	addDownloadFlags(f)
+	rootCmd.Args = cobra.ArbitraryArgs
+	rootCmd.AddCommand(newCommands(stdin, stdout, stderr, &code, &ran)...)
 
 	if err := rootCmd.Execute(); err != nil {
 		if !ran {
@@ -135,7 +111,8 @@ func wantsJSON(args []string) bool {
 	return false
 }
 
-func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr io.Writer, ran *bool) (int, error) {
+// download runs the links in args, or preset when it is not nil.
+func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr io.Writer, ran *bool, preset []input.Link) (int, error) {
 	flags := cmd.Flags()
 	format, _ := flags.GetString("format")
 	if format != "text" && format != "json" {
@@ -164,7 +141,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		return exitFailure, usageError{err}
 	}
 
-	links, err := readLinks(cmd, args, stdin, cfg.Cookies)
+	links, err := readLinks(cmd, args, stdin, cfg.Cookies, preset)
 	if err != nil {
 		return exitFailure, usageError{err}
 	}
@@ -397,7 +374,38 @@ func mustStrings(cmd *cobra.Command, name string) []string {
 	return v
 }
 
-func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles []string) ([]input.Link, error) {
+func addDownloadFlags(f *pflag.FlagSet) {
+	f.StringArrayP("input", "i", nil, "read links from a file, one per line ('-' for stdin); repeatable")
+	f.StringP("output", "o", "", "download directory")
+	f.IntP("concurrency", "c", 0, "max concurrent downloads per site")
+	f.Int("max-connections", 0, fmt.Sprintf("max downloads at once across all sites (default %d)", defaultMaxConnections))
+	f.String("request-delay", "", "delay between requests (e.g. 5s)")
+	f.String("password", "", "password for links that do not carry their own")
+	f.StringArray("cookies", nil, "a cookies.txt exported from your browser, for sites that need your login; repeatable")
+	f.Bool("no-resume", false, "don't resume partial downloads")
+	f.String("layout", "", "where files go under the output directory, e.g. '{site}/{album}/{file}'")
+	f.Bool("no-records", false, "don't write a .spolia.json source record beside each file")
+	f.String("missing", "", "fetch only videos your library lacks: --missing (configured library), --missing=stash, --missing=cove or --missing=DIR")
+	f.Lookup("missing").NoOptDefVal = fromConfig
+	f.Bool("maybe", false, "with --missing, also fetch videos that only resemble a library entry")
+	f.String("performer", "", "with --missing, compare near matches only against this performer's entries")
+	f.Bool("new", false, "skip files any earlier run fetched, even if they have moved, and stop creator listings at posts fetched before")
+	f.Bool("full", false, "with --new, walk every creator listing to the end instead of stopping at posts fetched before")
+	f.String("since", "", "only creator posts from this date on (YYYY-MM-DD)")
+	f.String("until", "", "only creator posts up to and including this date (YYYY-MM-DD)")
+	f.StringSlice("type", nil, "only these kinds of file: video, image, other (comma-separated)")
+	f.String("state", "", "the state file that remembers what was fetched (default in your data folder)")
+	f.Bool("no-state", false, "neither read nor write the state")
+	f.Bool("dry-run", false, "list files and where they would go, without downloading")
+	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
+	f.String("quality", "", "for studio sites: best (default), smallest, or the largest at most this tall, e.g. 720")
+	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Pawchive, Redgifs)")
+	f.Bool("kemono-thumbnails", false, "")
+	_ = f.MarkHidden("kemono-thumbnails")
+	f.CountP("debug", "d", "debug output to stderr (repeat for more)")
+}
+
+func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles []string, preset []input.Link) ([]input.Link, error) {
 	password, _ := cmd.Flags().GetString("password")
 	files, _ := cmd.Flags().GetStringArray("input")
 
@@ -427,6 +435,9 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 		return nil
 	}
 
+	if preset != nil {
+		links, files, args = preset, nil, nil
+	}
 	for _, f := range files {
 		if err := readFrom(f); err != nil {
 			return nil, err

@@ -1,0 +1,81 @@
+# Spolia configuration file.
+#
+# Copy this file to your platform config directory:
+#   Linux:    ~/.config/spolia/config.yaml
+#   macOS:    ~/Library/Application Support/spolia/config.yaml
+#   Windows:  %APPDATA%\spolia\config.yaml
+#
+# All keys are optional. CLI flags and environment variables override this file.
+# If you store credentials here, keep the file private:
+#   chmod 600 ~/.config/spolia/config.yaml
+
+# Default download directory. ${XDG_DOWNLOAD_DIR} resolves to the user's
+# platform Downloads folder, including localized XDG user-dirs on Linux.
+# You can also use ~, $HOME, or another environment variable.
+# CLI: --output / -o
+# Env: SPOLIA_DOWNLOAD_DIR
+download_dir: "${XDG_DOWNLOAD_DIR}"
+
+# Max concurrent downloads.
+# 0 means "use the matched site's default".
+# CLI: --concurrency / -c
+# Env: SPOLIA_CONCURRENCY
+concurrency: 0
+
+# Delay between download requests.
+# 0s means "use the matched site's default".
+# CLI: --request-delay
+request_delay: 0s
+
+# Disable resume from existing .part files.
+# CLI: --no-resume
+no_resume: false
+
+# Where files go under download_dir. Tokens: {site} {album} {creator} {folder}
+# {post_id} {post_title} {post_date} {file} {id}. See docs/usage.md.
+# CLI: --layout (one pattern for every link)
+layout:
+  host: "{site}/{album}/{folder}/{file}"
+  creator: "{site}/{creator}/{file}"
+
+# Write <file>.spolia.json beside each download, recording where it came from.
+# CLI: --no-records
+records: true
+
+# The library --missing compares against. Secrets stay in environment
+# variables; only their names go here.
+# library:
+#   source: cove          # stash, cove or a folder path
+#   stash:
+#     url: http://localhost:9999
+#     api_key_env: STASH_API_KEY
+#   cove:
+#     url: http://localhost:5073
+#     username: me
+#     password_env: COVE_PASSWORD
+
+# Memberships for studio sites. Spolia asks on the terminal when a login is
+# missing. Keep this file private (chmod 600) if it holds a password.
+# logins:
+#   pornnerd:
+#     username: me
+#     password: my-password
+#     # or: password_env: PORNNERD_PASSWORD
+#     # or: credentials_file: ~/.config/wsm/credentials
+
+# Site-specific settings and optional credentials.
+sites:
+  gofile:
+    # Optional account token.
+    #
+    # Spolia still tries guest/no-key access when this is empty. If set, the token
+    # is used before cached guest tokens or automatic account creation.
+    #
+    # Env overrides:
+    #   SPOLIA_GOFILE_TOKEN
+    #   GOFILE_TOKEN
+    account_token: ""
+
+# Flags that intentionally have no config key:
+#   --thumbnails   Download previews instead of originals from creator sites
+#                  that have them (Kemono/Pawchive, Redgifs).
