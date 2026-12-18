@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const (
@@ -272,7 +272,7 @@ func (g *Gofile) fetchContents(ctx context.Context, contentID, password string) 
 		g.accountToken = ""
 		g.mu.Unlock()
 		_ = removeCachedToken()
-		return nil, fmt.Errorf("gofile: %w: API requires a premium account or valid MSD_GOFILE_TOKEN", site.ErrAuthRequired)
+		return nil, fmt.Errorf("gofile: %w: API requires a premium account or valid SPOLIA_GOFILE_TOKEN", site.ErrAuthRequired)
 	case "error-rateLimit":
 		return nil, fmt.Errorf("gofile: %w", site.ErrRateLimited)
 	default:
@@ -299,8 +299,10 @@ func computeWebsiteToken(accountToken string, now time.Time) string {
 }
 
 func envAccountToken() string {
-	if token := strings.TrimSpace(os.Getenv("MSD_GOFILE_TOKEN")); token != "" {
-		return token
+	for _, name := range []string{"SPOLIA_GOFILE_TOKEN", "MSD_GOFILE_TOKEN"} {
+		if token := strings.TrimSpace(os.Getenv(name)); token != "" {
+			return token
+		}
 	}
 	return strings.TrimSpace(os.Getenv("GOFILE_TOKEN"))
 }
@@ -327,7 +329,7 @@ func tokenPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "msd", "gofile_token.json"), nil
+	return filepath.Join(dir, "spolia", "gofile_token.json"), nil
 }
 
 func loadCachedToken() (string, error) {

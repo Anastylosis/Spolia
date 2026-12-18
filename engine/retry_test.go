@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 func TestRetryPolicy_SucceedsImmediately(t *testing.T) {

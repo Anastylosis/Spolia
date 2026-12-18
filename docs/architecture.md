@@ -1,11 +1,11 @@
 # Architecture
 
-This document describes MSD internals for contributors. For user-facing commands, see [usage.md](usage.md). For adding a site, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+This document describes Spolia internals for contributors. For user-facing commands, see [usage.md](usage.md). For adding a site, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Overview
 
 ```text
-cmd/msd/main.go
+cmd/spolia/main.go
   |
   |-- loads config
   |-- matches URL with site.Match()
@@ -135,7 +135,7 @@ The CLI maps these to shorter user-facing messages.
 1. Create `site/<name>/<name>.go`.
 2. Implement `site.Site`.
 3. Register with `func init() { site.Register(&YourSite{}) }`.
-4. Add a blank import in `cmd/msd/main.go`.
+4. Add a blank import in `cmd/spolia/main.go`.
 5. Add unit tests with local HTTP fixtures.
 6. Add integration tests behind `//go:build integration` if a stable public sample exists.
 7. Update [sites.md](sites.md), [usage.md](usage.md), and the README if user-facing behavior changes.

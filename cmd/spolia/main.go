@@ -1,4 +1,4 @@
-// Command msd is a CLI downloader for supported file-hosting and gallery sites.
+// Command spolia is a CLI downloader for supported file-hosting and gallery sites.
 package main
 
 import (
@@ -13,13 +13,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/Anastylosis/MSD/engine"
-	"github.com/Anastylosis/MSD/internal/config"
-	"github.com/Anastylosis/MSD/site"
-	sitegofile "github.com/Anastylosis/MSD/site/gofile"
-	sitekemono "github.com/Anastylosis/MSD/site/kemono"
+	"github.com/Anastylosis/Spolia/engine"
+	"github.com/Anastylosis/Spolia/internal/config"
+	"github.com/Anastylosis/Spolia/site"
+	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
+	sitekemono "github.com/Anastylosis/Spolia/site/kemono"
 
-	_ "github.com/Anastylosis/MSD/site/all"
+	_ "github.com/Anastylosis/Spolia/site/all"
 )
 
 var (
@@ -30,8 +30,8 @@ var (
 
 func main() {
 	rootCmd := &cobra.Command{
-		Use:   "msd <url>... [flags]",
-		Short: "Multi Site Downloader — download albums from file-hosting sites",
+		Use:   "spolia <url>... [flags]",
+		Short: "Download whole albums from file hosts and archive creator pages",
 		Args:  cobra.MinimumNArgs(1),
 		RunE:  run,
 		CompletionOptions: cobra.CompletionOptions{
@@ -71,6 +71,9 @@ func run(cmd *cobra.Command, args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
+	}
+	for _, n := range cfg.Notices {
+		fmt.Fprintln(os.Stderr, "Notice:", n)
 	}
 
 	if v, _ := cmd.Flags().GetString("output"); v != "" {

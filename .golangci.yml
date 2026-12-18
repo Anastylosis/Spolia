@@ -43,7 +43,7 @@ linters:
 
   exclusions:
     rules:
-      # godoc comments only matter for code other modules can import. MSD is
+      # godoc comments only matter for code other modules can import. Spolia is
       # an application, not a library: internal/ is unimportable by
       # definition, and site/* holds ~10 site handlers that all implement the
       # same Site interface — documenting each identically would be pure
@@ -58,7 +58,7 @@ linters:
         text: '^(exported|package-comments):'
 
       # temporary: file has uncommitted maintainer edits, revisit
-      - path: cmd/msd/progress\.go
+      - path: cmd/spolia/progress\.go
         linters:
           - revive
         text: '^(redefines-builtin-id|unused-parameter):'

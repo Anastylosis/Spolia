@@ -1,4 +1,4 @@
-# MSD — common dev targets.
+# Spolia — common dev targets.
 #
 # Run `make help` for the full list.
 
@@ -24,8 +24,8 @@ help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: build
-build: ## Build the msd binary into ./msd.
-	$(GO) build -o msd ./cmd/msd/
+build: ## Build the spolia binary into ./spolia.
+	$(GO) build -o spolia ./cmd/spolia/
 
 .PHONY: test
 test: ## Run unit tests with race detector (no integration tag).
@@ -35,27 +35,27 @@ test: ## Run unit tests with race detector (no integration tag).
 smoke: ## Run integration smoke tests against live sites. Manual only — never in CI.
 	@echo "==> Integration smoke tests (live HTTP, not for CI)"
 	@echo "==> Tests with placeholder URLs will SKIP."
-	@$(GO) test -tags=integration -timeout=$(SMOKE_TIMEOUT) -v ./site/... 2>&1 | tee /tmp/msd-smoke.log; \
+	@$(GO) test -tags=integration -timeout=$(SMOKE_TIMEOUT) -v ./site/... 2>&1 | tee /tmp/spolia-smoke.log; \
 	rc=$${PIPESTATUS[0]}; \
 	echo ""; \
 	echo "========================================"; \
 	echo "  SMOKE TEST SUMMARY"; \
 	echo "========================================"; \
-	pass=$$(grep -c '^--- PASS' /tmp/msd-smoke.log || true); \
-	fails=$$(grep -c '^--- FAIL' /tmp/msd-smoke.log || true); \
-	skip=$$(grep -c '^--- SKIP' /tmp/msd-smoke.log || true); \
+	pass=$$(grep -c '^--- PASS' /tmp/spolia-smoke.log || true); \
+	fails=$$(grep -c '^--- FAIL' /tmp/spolia-smoke.log || true); \
+	skip=$$(grep -c '^--- SKIP' /tmp/spolia-smoke.log || true); \
 	echo "  PASS: $$pass  FAIL: $$fails  SKIP: $$skip"; \
 	echo ""; \
 	if [ "$$fails" -gt 0 ]; then \
 		echo "  Failed tests:"; \
-		grep '^--- FAIL' /tmp/msd-smoke.log | sed 's/^--- FAIL: /    ✗ /' | sed 's/ (.*//' ; \
+		grep '^--- FAIL' /tmp/spolia-smoke.log | sed 's/^--- FAIL: /    ✗ /' | sed 's/ (.*//' ; \
 		echo ""; \
 		echo "  Failed packages:"; \
-		grep '^FAIL	' /tmp/msd-smoke.log | sed 's/^FAIL/    ✗/' ; \
+		grep '^FAIL	' /tmp/spolia-smoke.log | sed 's/^FAIL/    ✗/' ; \
 		echo ""; \
 	fi; \
 	echo "========================================"; \
-	rm -f /tmp/msd-smoke.log; \
+	rm -f /tmp/spolia-smoke.log; \
 	exit $$rc
 
 .PHONY: smoke-one
@@ -78,13 +78,13 @@ tidy: ## go mod tidy.
 
 .PHONY: clean
 clean: ## Remove built binary and test artifacts.
-	rm -f msd msd.exe coverage.out test-output.txt
+	rm -f spolia spolia.exe coverage.out test-output.txt
 
 .PHONY: docker
-docker: ## Build the docker image as msd:dev with version metadata from git.
+docker: ## Build the docker image as spolia:dev with version metadata from git.
 	docker build \
 	  --build-arg GO_VERSION=$$(./scripts/go-version.sh) \
 	  --build-arg VERSION=$$(git describe --tags --always --dirty) \
 	  --build-arg COMMIT=$$(git rev-parse --short HEAD) \
 	  --build-arg DATE=$$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-	  -t msd:dev .
+	  -t spolia:dev .

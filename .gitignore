@@ -7,9 +7,10 @@
 *.dll
 *.so
 *.dylib
+/spolia
 /msd
-/MSD
-PLAN.md
+PLAN*.md
+HANDOFF*.md
 
 # Scrape output files
 *.db

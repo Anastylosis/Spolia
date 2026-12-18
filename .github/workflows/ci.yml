@@ -24,8 +24,8 @@ jobs:
       id-token: write
     secrets: inherit
     with:
-      binary-name: msd
-      main-package: ./cmd/msd
+      binary-name: spolia
+      main-package: ./cmd/spolia
       vet-integration-tag: true
       check-aur-srcinfo: true
       check-dockerfile-go-version: true

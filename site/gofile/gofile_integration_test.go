@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const testAlbumURL = "https://gofile.io/d/5cXXCq"
 
 func TestIntegration_Resolve(t *testing.T) {
 	if envAccountToken() == "" {
-		t.Skip("set MSD_GOFILE_TOKEN or GOFILE_TOKEN to run live Gofile integration tests")
+		t.Skip("set SPOLIA_GOFILE_TOKEN or GOFILE_TOKEN to run live Gofile integration tests")
 	}
 
 	g := &Gofile{}

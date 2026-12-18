@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 func newTestServer(content map[string]string) *httptest.Server {

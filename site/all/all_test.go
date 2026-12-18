@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 // Every handler directory under site/ must be registered here, or programs

@@ -1,21 +1,21 @@
 # Configuration
 
-MSD can run without a config file. Config is useful when you want persistent defaults, an output directory, slower request pacing, or optional site credentials.
+Spolia can run without a config file. Config is useful when you want persistent defaults, an output directory, slower request pacing, or optional site credentials.
 
 ## Location
 
 | Platform | Path |
 |---|---|
-| Linux | `~/.config/msd/config.yaml` |
-| macOS | `~/Library/Application Support/msd/config.yaml` |
-| Windows | `%APPDATA%\msd\config.yaml` |
+| Linux | `~/.config/spolia/config.yaml` |
+| macOS | `~/Library/Application Support/spolia/config.yaml` |
+| Windows | `%APPDATA%\spolia\config.yaml` |
 
 Create one from the template:
 
 ```bash
-mkdir -p ~/.config/msd
-cp config.example.yaml ~/.config/msd/config.yaml
-chmod 600 ~/.config/msd/config.yaml
+mkdir -p ~/.config/spolia
+cp config.example.yaml ~/.config/spolia/config.yaml
+chmod 600 ~/.config/spolia/config.yaml
 ```
 
 ## Precedence
@@ -27,7 +27,7 @@ Highest priority wins:
 3. Config file
 4. Built-in defaults
 
-Site credentials follow the same rule. A configured key is optional; MSD still tries the no-key/guest path when no key is present.
+Site credentials follow the same rule. A configured key is optional; Spolia still tries the no-key/guest path when no key is present.
 
 ## Full Example
 
@@ -46,16 +46,16 @@ sites:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `download_dir` | string | user Downloads directory | Default output directory. CLI: `--output`. Env: `MSD_DOWNLOAD_DIR`. |
-| `concurrency` | int | site default | Max concurrent downloads. CLI: `--concurrency`. Env: `MSD_CONCURRENCY`. |
+| `download_dir` | string | user Downloads directory | Default output directory. CLI: `--output`. Env: `SPOLIA_DOWNLOAD_DIR`. |
+| `concurrency` | int | site default | Max concurrent downloads. CLI: `--concurrency`. Env: `SPOLIA_CONCURRENCY`. |
 | `request_delay` | duration | site default | Delay between download requests. CLI: `--request-delay`. |
 | `no_resume` | bool | false | Disable `.part` resume behavior. CLI: `--no-resume`. |
-| `sites.gofile.account_token` | string | empty | Optional Gofile account token. Env: `MSD_GOFILE_TOKEN`, `GOFILE_TOKEN`. |
+| `sites.gofile.account_token` | string | empty | Optional Gofile account token. Env: `SPOLIA_GOFILE_TOKEN`, `GOFILE_TOKEN`. |
 
 `download_dir` supports `~`, `$HOME`, normal environment variables, and the
 special `${XDG_DOWNLOAD_DIR}` variable. On Linux, `${XDG_DOWNLOAD_DIR}` reads
 `user-dirs.dirs` so localized Downloads folders are respected. If no XDG
-download directory is configured, MSD falls back to `~/Downloads`.
+download directory is configured, Spolia falls back to `~/Downloads`.
 
 Go duration strings are accepted for `request_delay`, for example:
 
@@ -69,9 +69,9 @@ request_delay: 1m
 
 | Variable | Purpose |
 |---|---|
-| `MSD_DOWNLOAD_DIR` | Default download directory. |
-| `MSD_CONCURRENCY` | Default concurrent download count. |
-| `MSD_GOFILE_TOKEN` | Preferred Gofile account token variable. |
+| `SPOLIA_DOWNLOAD_DIR` | Default download directory. |
+| `SPOLIA_CONCURRENCY` | Default concurrent download count. |
+| `SPOLIA_GOFILE_TOKEN` | Preferred Gofile account token variable. |
 | `GOFILE_TOKEN` | Alternate Gofile account token variable. |
 
 ## Gofile Token Behavior
@@ -80,13 +80,13 @@ Gofile is designed to work without a provided token where possible.
 
 Resolution order:
 
-1. `MSD_GOFILE_TOKEN`
+1. `SPOLIA_GOFILE_TOKEN`
 2. `GOFILE_TOKEN`
 3. `sites.gofile.account_token`
-4. cached guest/account token at `~/.config/msd/gofile_token.json`
+4. cached guest/account token at `~/.config/spolia/gofile_token.json`
 5. automatic account creation
 
-If all no-key paths fail because Gofile blocks guest access from the current network or content requires a premium account, MSD returns an authentication or rate-limit error.
+If all no-key paths fail because Gofile blocks guest access from the current network or content requires a premium account, Spolia returns an authentication or rate-limit error.
 
 ## Credential Safety
 
@@ -94,3 +94,11 @@ If all no-key paths fail because Gofile blocks guest access from the current net
 - If storing credentials in YAML, set file permissions to owner-only where possible.
 - Do not commit your real `config.yaml`.
 - Debug logs should not print configured token values.
+
+## Renamed from MSD
+
+Spolia was called MSD until v0.3.0. Settings from MSD keep working for now:
+
+- If `spolia/config.yaml` does not exist, Spolia reads the old `msd/config.yaml` from the same directory and prints a notice. Move the file to silence it.
+- `MSD_DOWNLOAD_DIR`, `MSD_CONCURRENCY` and `MSD_GOFILE_TOKEN` are read when the `SPOLIA_` variable is not set, with a notice.
+- The cached Gofile guest token is not carried over; Spolia fetches a new one.

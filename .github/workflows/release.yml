@@ -22,15 +22,15 @@ jobs:
       attestations: write
     secrets: inherit
     with:
-      binary-name: msd
-      main-package: ./cmd/msd
+      binary-name: spolia
+      main-package: ./cmd/spolia
       nfpm: true
       aur: true
-      aur-pkgname: msd
+      aur-pkgname: spolia
       aur-commit-username: Wasylq
       aur-commit-email: wasylq@protonmail.com
       environment-name: manual-smoke-gate
-      environment-url: https://github.com/Anastylosis/MSD/blob/master/CONTRIBUTING.md#approver-checklist
+      environment-url: https://github.com/Anastylosis/Spolia/blob/master/CONTRIBUTING.md#approver-checklist
       # The category must already exist; renaming it on GitHub without changing
       # it here fails the API call after the gate has been approved.
       discussion-category: Announcements
@@ -46,43 +46,43 @@ jobs:
         I ran the FULL live-site integration suite locally before approving
         (`go test -tags=integration ./site/...`, every handler) and every test
         passed. I reviewed the release notes.
-      docker-image: ghcr.io/anastylosis/msd
+      docker-image: ghcr.io/anastylosis/spolia
       install-instructions: |
         Download the binary for your platform, extract, and place it on your PATH:
 
         ```sh
         # Linux (amd64)
-        tar xzf msd-${{ github.ref_name }}-linux-amd64.tar.gz
-        chmod +x msd
-        ./msd --version
+        tar xzf spolia-${{ github.ref_name }}-linux-amd64.tar.gz
+        chmod +x spolia
+        ./spolia --version
 
         # macOS (Apple Silicon)
-        tar xzf msd-${{ github.ref_name }}-darwin-arm64.tar.gz
-        chmod +x msd
-        ./msd --version
+        tar xzf spolia-${{ github.ref_name }}-darwin-arm64.tar.gz
+        chmod +x spolia
+        ./spolia --version
         ```
 
         ### Linux packages
 
         ```sh
         # Arch Linux (AUR)
-        yay -S msd
+        yay -S spolia
 
         # Debian / Ubuntu
-        sudo dpkg -i msd_*_amd64.deb
+        sudo dpkg -i spolia_*_amd64.deb
 
         # Fedora / RHEL
-        sudo rpm -i msd_*_amd64.rpm
+        sudo rpm -i spolia_*_amd64.rpm
         ```
 
         Or build from source:
         ```sh
-        go install github.com/Anastylosis/MSD/cmd/msd@${{ github.ref_name }}
+        go install github.com/Anastylosis/Spolia/cmd/spolia@${{ github.ref_name }}
         ```
 
         Or pull the Docker image:
         ```sh
-        docker pull ghcr.io/anastylosis/msd:{{version}}
+        docker pull ghcr.io/anastylosis/spolia:{{version}}
         ```
 
   # Gated behind the release job, so no image lands on GHCR unless the manual

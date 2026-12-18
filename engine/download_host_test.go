@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 // hostSite serves a fixed download URL, standing in for a real site adapter.

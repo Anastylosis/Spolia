@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 func newMultiFileServer(files map[string]string) *httptest.Server {

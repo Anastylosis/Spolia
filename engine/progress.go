@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/Anastylosis/MSD/site"
+import "github.com/Anastylosis/Spolia/site"
 
 // ProgressReporter receives download progress events from an Engine.
 type ProgressReporter interface {

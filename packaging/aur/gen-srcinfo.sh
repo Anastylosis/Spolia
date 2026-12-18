@@ -27,6 +27,7 @@ emit() {
 	for l in "${license[@]}"; do printf '\tlicense = %s\n' "$l"; done
 	for m in "${makedepends[@]}"; do printf '\tmakedepends = %s\n' "$m"; done
 	for d in "${depends[@]}"; do printf '\tdepends = %s\n' "$d"; done
+	for r in "${replaces[@]}"; do printf '\treplaces = %s\n' "$r"; done
 	for s in "${source[@]}"; do printf '\tsource = %s\n' "$s"; done
 	for h in "${sha256sums[@]}"; do printf '\tsha256sums = %s\n' "$h"; done
 	printf '\n'

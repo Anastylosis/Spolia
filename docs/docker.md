@@ -1,12 +1,12 @@
 # Docker
 
-MSD ships as a container image on GitHub Container Registry.
+Spolia ships as a container image on GitHub Container Registry.
 
 ## Image
 
 | Registry | Path |
 |---|---|
-| GHCR | `ghcr.io/anastylosis/msd` |
+| GHCR | `ghcr.io/anastylosis/spolia` |
 
 Architectures:
 
@@ -30,13 +30,13 @@ Pin to a version tag for repeatable systems.
 ## Quick Start
 
 ```bash
-docker run --rm ghcr.io/anastylosis/msd:latest --help
+docker run --rm ghcr.io/anastylosis/spolia:latest --help
 ```
 
-The image entrypoint is `msd`, so pass normal CLI args directly:
+The image entrypoint is `spolia`, so pass normal CLI args directly:
 
 ```bash
-docker run --rm ghcr.io/anastylosis/msd:latest --dry-run 'https://pixeldrain.com/l/<id>'
+docker run --rm ghcr.io/anastylosis/spolia:latest --dry-run 'https://pixeldrain.com/l/<id>'
 ```
 
 ## Downloads Volume
@@ -50,7 +50,7 @@ docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD/downloads:/data" \
   -w /data \
-  ghcr.io/anastylosis/msd:latest \
+  ghcr.io/anastylosis/spolia:latest \
   'https://pixeldrain.com/l/<id>'
 ```
 
@@ -63,8 +63,8 @@ The image does not set a custom `XDG_CONFIG_HOME`, so either mount the expected 
 Recommended pattern:
 
 ```bash
-mkdir -p config/msd downloads
-cp config.example.yaml config/msd/config.yaml
+mkdir -p config/spolia downloads
+cp config.example.yaml config/spolia/config.yaml
 
 docker run --rm \
   --user "$(id -u):$(id -g)" \
@@ -72,14 +72,14 @@ docker run --rm \
   -v "$PWD/config:/config" \
   -v "$PWD/downloads:/data" \
   -w /data \
-  ghcr.io/anastylosis/msd:latest \
+  ghcr.io/anastylosis/spolia:latest \
   'https://gofile.io/d/<id>'
 ```
 
-MSD will read:
+Spolia will read:
 
 ```text
-/config/msd/config.yaml
+/config/spolia/config.yaml
 ```
 
 ## Credentials
@@ -89,10 +89,10 @@ Prefer passing tokens through environment variables:
 ```bash
 docker run --rm \
   --user "$(id -u):$(id -g)" \
-  -e MSD_GOFILE_TOKEN \
+  -e SPOLIA_GOFILE_TOKEN \
   -v "$PWD/downloads:/data" \
   -w /data \
-  ghcr.io/anastylosis/msd:latest \
+  ghcr.io/anastylosis/spolia:latest \
   'https://gofile.io/d/<id>'
 ```
 
@@ -114,7 +114,7 @@ docker build \
   --build-arg VERSION=dev \
   --build-arg COMMIT=$(git rev-parse --short HEAD) \
   --build-arg DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-  -t msd:dev .
+  -t spolia:dev .
 ```
 
 Or:
@@ -127,7 +127,7 @@ make docker
 
 **Files are owned by root**: add `--user "$(id -u):$(id -g)"`.
 
-**Config is not found**: set `XDG_CONFIG_HOME=/config` and mount a directory containing `/config/msd/config.yaml`.
+**Config is not found**: set `XDG_CONFIG_HOME=/config` and mount a directory containing `/config/spolia/config.yaml`.
 
 **Downloads disappear after the container exits**: mount an output directory with `-v "$PWD/downloads:/data"` and run with `-w /data`.
 

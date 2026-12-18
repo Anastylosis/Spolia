@@ -1,4 +1,4 @@
-module github.com/Anastylosis/MSD
+module github.com/Anastylosis/Spolia
 
 go 1.26.3
 

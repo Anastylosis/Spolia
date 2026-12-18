@@ -24,7 +24,7 @@ jobs:
       # and the step fails for a reason unrelated to the dependencies.
       pull-requests: write
     with:
-      # Block on high and above. MSD has real dependencies -- HTML/JSON
+      # Block on high and above. Spolia has real dependencies -- HTML/JSON
       # scrapers and downloader clients for several file-hosting sites -- so
       # a PR adding or bumping one is exactly the case worth a second look;
       # Dependabot picks the rest up on its weekly gomod pass.

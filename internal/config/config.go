@@ -1,6 +1,9 @@
 package config
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,6 +19,9 @@ type Config struct {
 	RequestDelay time.Duration `yaml:"request_delay"`
 	NoResume     bool          `yaml:"no_resume"`
 	Sites        SitesConfig   `yaml:"sites"`
+
+	// Notices are deprecation warnings for the CLI to print.
+	Notices []string `yaml:"-"`
 }
 
 type SitesConfig struct {
@@ -35,41 +41,56 @@ func defaults() Config {
 func Load() (*Config, error) {
 	cfg := defaults()
 
-	path, err := configPath()
-	if err == nil {
-		data, readErr := os.ReadFile(path)
-		if readErr == nil {
-			_ = yaml.Unmarshal(data, &cfg)
-		}
-	}
-
+	readFile(&cfg)
 	applyEnv(&cfg)
 	cfg.DownloadDir = ExpandPath(cfg.DownloadDir)
 	return &cfg, nil
 }
 
+func readFile(cfg *Config) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return
+	}
+	path := filepath.Join(dir, "spolia", "config.yaml")
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		old := filepath.Join(dir, "msd", "config.yaml")
+		if data, err = os.ReadFile(old); err == nil {
+			cfg.Notices = append(cfg.Notices, fmt.Sprintf("read the old msd config %s; move it to %s", old, path))
+		}
+	}
+	if err == nil {
+		_ = yaml.Unmarshal(data, cfg)
+	}
+}
+
 func applyEnv(cfg *Config) {
-	if v := os.Getenv("MSD_DOWNLOAD_DIR"); v != "" {
+	if v := cfg.env("DOWNLOAD_DIR"); v != "" {
 		cfg.DownloadDir = v
 	}
-	if v := os.Getenv("MSD_CONCURRENCY"); v != "" {
+	if v := cfg.env("CONCURRENCY"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			cfg.Concurrency = n
 		}
 	}
-	if v := os.Getenv("MSD_GOFILE_TOKEN"); v != "" {
+	if v := cfg.env("GOFILE_TOKEN"); v != "" {
 		cfg.Sites.Gofile.AccountToken = v
 	} else if v := os.Getenv("GOFILE_TOKEN"); v != "" {
 		cfg.Sites.Gofile.AccountToken = v
 	}
 }
 
-func configPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
+// env reads SPOLIA_<name>, falling back to the pre-rename MSD_<name>.
+func (cfg *Config) env(name string) string {
+	if v := os.Getenv("SPOLIA_" + name); v != "" {
+		return v
 	}
-	return filepath.Join(dir, "msd", "config.yaml"), nil
+	if v := os.Getenv("MSD_" + name); v != "" {
+		cfg.Notices = append(cfg.Notices, fmt.Sprintf("MSD_%s is deprecated; use SPOLIA_%s", name, name))
+		return v
+	}
+	return ""
 }
 
 func defaultDownloadDir() string {

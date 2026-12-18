@@ -1,6 +1,6 @@
 # Contributing
 
-This project is library-first: site-specific behavior lives under `site/<name>/`, while `cmd/msd/` is a thin CLI wrapper around the shared engine.
+This project is library-first: site-specific behavior lives under `site/<name>/`, while `cmd/spolia/` is a thin CLI wrapper around the shared engine.
 
 ## Development
 
@@ -30,7 +30,7 @@ Do not make unit tests depend on the network. Use `httptest` and fixtures for no
 1. Create `site/<name>/<name>.go`.
 2. Implement `site.Site`.
 3. Register the handler with `func init() { site.Register(&YourSite{}) }`.
-4. Add a blank import in `cmd/msd/main.go`.
+4. Add a blank import in `cmd/spolia/main.go`.
 5. Add unit tests using `httptest`.
 6. Add an integration test behind `//go:build integration` when a stable public sample exists.
 7. Document site-specific credentials, limits, or flags in `README.md`.
@@ -83,8 +83,8 @@ Then go to the **Actions → Release** run on GitHub, open the pending `release`
 | `.zip` binary | windows/amd64 |
 | `.deb` package | linux/amd64, linux/arm64 |
 | `.rpm` package | linux/amd64, linux/arm64 |
-| AUR `msd` package | auto-published after release |
-| Docker image (`ghcr.io/anastylosis/msd`) | linux/amd64, linux/arm64 |
+| AUR `spolia` package | auto-published after release |
+| Docker image (`ghcr.io/anastylosis/spolia`) | linux/amd64, linux/arm64 |
 
 The `.deb`/`.rpm` packages are built by [nfpm](https://nfpm.goreleaser.com/) from `nfpm.yaml`. The AUR package is built from `packaging/aur/PKGBUILD`, with `pkgver` stamped from the tag before publishing.
 

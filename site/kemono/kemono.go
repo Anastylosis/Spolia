@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const (

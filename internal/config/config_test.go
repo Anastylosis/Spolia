@@ -24,7 +24,7 @@ import (
 // and macOS while passing on Linux.
 type testEnv struct {
 	home          string // os.UserHomeDir() reports this
-	appConfigDir  string // os.UserConfigDir() reports this; config.yaml goes in <this>/msd
+	appConfigDir  string // os.UserConfigDir() reports this; config.yaml goes in <this>/spolia
 	xdgConfigHome string // $XDG_CONFIG_HOME; user-dirs.dirs goes here
 }
 
@@ -40,6 +40,12 @@ func newTestEnv(t *testing.T) testEnv {
 		t.Setenv("USERPROFILE", env.home)
 	}
 	t.Setenv("XDG_CONFIG_HOME", env.xdgConfigHome)
+	for _, prefix := range []string{"SPOLIA_", "SPOLIA_"} {
+		for _, name := range []string{"DOWNLOAD_DIR", "CONCURRENCY", "GOFILE_TOKEN"} {
+			t.Setenv(prefix+name, "")
+		}
+	}
+	t.Setenv("GOFILE_TOKEN", "")
 
 	switch runtime.GOOS {
 	case "windows":
@@ -64,7 +70,12 @@ func newTestEnv(t *testing.T) testEnv {
 // writeConfig writes config.yaml where Load() will look for it.
 func (e testEnv) writeConfig(t *testing.T, body string) {
 	t.Helper()
-	dir := filepath.Join(e.appConfigDir, "msd")
+	e.writeConfigIn(t, "spolia", body)
+}
+
+func (e testEnv) writeConfigIn(t *testing.T, app, body string) {
+	t.Helper()
+	dir := filepath.Join(e.appConfigDir, app)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("create config dir: %v", err)
 	}
@@ -96,8 +107,8 @@ func TestDefaults(t *testing.T) {
 
 func TestLoad_NoConfigFile(t *testing.T) {
 	env := newTestEnv(t)
-	t.Setenv("MSD_DOWNLOAD_DIR", "")
-	t.Setenv("MSD_CONCURRENCY", "")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "")
+	t.Setenv("SPOLIA_CONCURRENCY", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -111,8 +122,8 @@ func TestLoad_NoConfigFile(t *testing.T) {
 
 func TestLoad_DefaultDownloadDirUsesXDGUserDirs(t *testing.T) {
 	env := newTestEnv(t)
-	t.Setenv("MSD_DOWNLOAD_DIR", "")
-	t.Setenv("MSD_CONCURRENCY", "")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "")
+	t.Setenv("SPOLIA_CONCURRENCY", "")
 
 	env.writeUserDirs(t, `XDG_DOWNLOAD_DIR="$HOME/Localized Downloads"`+"\n")
 
@@ -136,9 +147,9 @@ sites:
     account_token: file-token
 `)
 
-	t.Setenv("MSD_DOWNLOAD_DIR", "")
-	t.Setenv("MSD_CONCURRENCY", "")
-	t.Setenv("MSD_GOFILE_TOKEN", "")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "")
+	t.Setenv("SPOLIA_CONCURRENCY", "")
+	t.Setenv("SPOLIA_GOFILE_TOKEN", "")
 	t.Setenv("GOFILE_TOKEN", "")
 
 	cfg, err := Load()
@@ -167,9 +178,9 @@ sites:
     account_token: file-token
 `)
 
-	t.Setenv("MSD_DOWNLOAD_DIR", "~/from-env")
-	t.Setenv("MSD_CONCURRENCY", "12")
-	t.Setenv("MSD_GOFILE_TOKEN", "env-token")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "~/from-env")
+	t.Setenv("SPOLIA_CONCURRENCY", "12")
+	t.Setenv("SPOLIA_GOFILE_TOKEN", "env-token")
 	t.Setenv("GOFILE_TOKEN", "")
 
 	cfg, err := Load()
@@ -190,9 +201,9 @@ sites:
 
 func TestLoad_GofileTokenAlternateEnv(t *testing.T) {
 	newTestEnv(t)
-	t.Setenv("MSD_DOWNLOAD_DIR", "")
-	t.Setenv("MSD_CONCURRENCY", "")
-	t.Setenv("MSD_GOFILE_TOKEN", "")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "")
+	t.Setenv("SPOLIA_CONCURRENCY", "")
+	t.Setenv("SPOLIA_GOFILE_TOKEN", "")
 	t.Setenv("GOFILE_TOKEN", "alternate-env-token")
 
 	cfg, err := Load()
@@ -206,8 +217,8 @@ func TestLoad_GofileTokenAlternateEnv(t *testing.T) {
 
 func TestLoad_InvalidEnvConcurrency(t *testing.T) {
 	newTestEnv(t)
-	t.Setenv("MSD_DOWNLOAD_DIR", "")
-	t.Setenv("MSD_CONCURRENCY", "notanumber")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "")
+	t.Setenv("SPOLIA_CONCURRENCY", "notanumber")
 
 	cfg, err := Load()
 	if err != nil {
@@ -225,8 +236,8 @@ func TestLoad_ConfigCanUseXDGDownloadDirVariable(t *testing.T) {
 download_dir: ${XDG_DOWNLOAD_DIR}/msd
 `)
 
-	t.Setenv("MSD_DOWNLOAD_DIR", "")
-	t.Setenv("MSD_CONCURRENCY", "")
+	t.Setenv("SPOLIA_DOWNLOAD_DIR", "")
+	t.Setenv("SPOLIA_CONCURRENCY", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -258,5 +269,54 @@ func TestExpandPath_NormalizesSeparators(t *testing.T) {
 	want := filepath.Join(env.home, "one", "two")
 	if got != want {
 		t.Errorf("ExpandPath = %q, want %q", got, want)
+	}
+}
+
+func TestLoad_OldMSDConfig(t *testing.T) {
+	env := newTestEnv(t)
+	env.writeConfigIn(t, "msd", "concurrency: 5\n")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Concurrency != 5 {
+		t.Errorf("Concurrency = %d, want 5", cfg.Concurrency)
+	}
+	if len(cfg.Notices) != 1 {
+		t.Errorf("Notices = %q, want one", cfg.Notices)
+	}
+}
+
+func TestLoad_NewConfigWinsOverOld(t *testing.T) {
+	env := newTestEnv(t)
+	env.writeConfigIn(t, "msd", "concurrency: 5\n")
+	env.writeConfig(t, "concurrency: 7\n")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Concurrency != 7 || len(cfg.Notices) != 0 {
+		t.Errorf("Concurrency = %d, Notices = %q; want 7 and none", cfg.Concurrency, cfg.Notices)
+	}
+}
+
+func TestLoad_OldMSDEnv(t *testing.T) {
+	newTestEnv(t)
+	t.Setenv("MSD_CONCURRENCY", "3")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Concurrency != 3 || len(cfg.Notices) != 1 {
+		t.Errorf("Concurrency = %d, Notices = %q; want 3 and one notice", cfg.Concurrency, cfg.Notices)
+	}
+
+	t.Setenv("SPOLIA_CONCURRENCY", "4")
+	cfg, _ = Load()
+	if cfg.Concurrency != 4 || len(cfg.Notices) != 0 {
+		t.Errorf("Concurrency = %d, Notices = %q; want 4 and none", cfg.Concurrency, cfg.Notices)
 	}
 }

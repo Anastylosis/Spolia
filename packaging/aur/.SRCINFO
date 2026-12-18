@@ -1,14 +1,15 @@
-pkgbase = msd
-	pkgdesc = Multi Site Downloader - download albums from file-hosting sites
+pkgbase = spolia
+	pkgdesc = Downloads whole albums from file hosts and archives creator pages, with resume
 	pkgver = VERSION
 	pkgrel = 1
-	url = https://github.com/Anastylosis/MSD
+	url = https://github.com/Anastylosis/Spolia
 	arch = x86_64
 	arch = aarch64
 	license = GPL-3.0-only
 	makedepends = go>=1.26
 	depends = glibc
-	source = msd-VERSION.tar.gz::https://github.com/Anastylosis/MSD/archive/vVERSION.tar.gz
+	replaces = msd
+	source = spolia-VERSION.tar.gz::https://github.com/Anastylosis/Spolia/archive/vVERSION.tar.gz
 	sha256sums = SKIP
 
-pkgname = msd
+pkgname = spolia

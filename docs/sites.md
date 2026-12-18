@@ -1,6 +1,6 @@
 # Supported Sites
 
-This page lists the URL patterns MSD currently recognizes and the important behavior for each site.
+This page lists the URL patterns Spolia currently recognizes and the important behavior for each site.
 
 ## Summary
 
@@ -44,7 +44,7 @@ https://coomerfans.com/p/<post>/<creator>/<service>
 
 Notes:
 
-- Creator URLs are paginated. MSD follows `Next` links and fetches each post page.
+- Creator URLs are paginated. Spolia follows `Next` links and fetches each post page.
 - Post URLs resolve the media from that single post.
 - Media links are taken from CoomerFans storage hosts.
 - `post-links.txt` is written for traceability.
@@ -94,7 +94,7 @@ Notes:
 
 Credential order:
 
-1. `MSD_GOFILE_TOKEN`
+1. `SPOLIA_GOFILE_TOKEN`
 2. `GOFILE_TOKEN`
 3. `sites.gofile.account_token`
 4. cached token

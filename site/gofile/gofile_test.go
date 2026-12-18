@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 func TestMatch(t *testing.T) {
@@ -299,7 +299,7 @@ func TestCreateAccount(t *testing.T) {
 }
 
 func TestEnsureAccount_UsesEnvToken(t *testing.T) {
-	t.Setenv("MSD_GOFILE_TOKEN", "env-token")
+	t.Setenv("SPOLIA_GOFILE_TOKEN", "env-token")
 
 	g := &Gofile{}
 	if err := g.ensureAccount(context.Background()); err != nil {

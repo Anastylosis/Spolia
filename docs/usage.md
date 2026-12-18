@@ -1,6 +1,6 @@
 # Usage Manual
 
-Technical reference for running `msd`.
+Technical reference for running `spolia`.
 
 - [CLI flags](#cli-flags)
 - [Examples](#examples)
@@ -11,7 +11,7 @@ Technical reference for running `msd`.
 
 ## CLI Flags
 
-`msd <url>... [flags]`
+`spolia <url>... [flags]`
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -31,31 +31,31 @@ Technical reference for running `msd`.
 Preview a URL:
 
 ```bash
-msd --dry-run 'https://pixeldrain.com/l/<id>'
+spolia --dry-run 'https://pixeldrain.com/l/<id>'
 ```
 
 Download one URL:
 
 ```bash
-msd 'https://bunkr.cr/a/<id>'
+spolia 'https://bunkr.cr/a/<id>'
 ```
 
 Download into a specific directory:
 
 ```bash
-msd -o /srv/downloads 'https://turbo.cr/a/<id>'
+spolia -o /srv/downloads 'https://turbo.cr/a/<id>'
 ```
 
 Use the user's platform Downloads directory explicitly:
 
 ```bash
-msd -o '${XDG_DOWNLOAD_DIR}/msd' 'https://turbo.cr/a/<id>'
+spolia -o '${XDG_DOWNLOAD_DIR}/spolia' 'https://turbo.cr/a/<id>'
 ```
 
 Download several URLs:
 
 ```bash
-msd -o downloads \
+spolia -o downloads \
   'https://pixeldrain.com/l/<id>' \
   'https://filester.si/f/<slug>' \
   'https://coomerfans.com/u/onlyfans/<id>/<name>'
@@ -64,13 +64,13 @@ msd -o downloads \
 Use a folder password:
 
 ```bash
-msd --password 'folder-password' 'https://gofile.io/d/<id>'
+spolia --password 'folder-password' 'https://gofile.io/d/<id>'
 ```
 
 Use a Gofile account token through the environment:
 
 ```bash
-MSD_GOFILE_TOKEN='token' msd 'https://gofile.io/d/<id>'
+SPOLIA_GOFILE_TOKEN='token' spolia 'https://gofile.io/d/<id>'
 ```
 
 Use config-based credentials:
@@ -84,18 +84,18 @@ sites:
 Download Kemono/Pawchive thumbnails:
 
 ```bash
-msd --kemono-thumbnails 'https://pawchive.st/patreon/user/<id>'
+spolia --kemono-thumbnails 'https://pawchive.st/patreon/user/<id>'
 ```
 
 Reduce pressure on a site:
 
 ```bash
-msd --concurrency 1 --request-delay 5s 'https://gofile.io/d/<id>'
+spolia --concurrency 1 --request-delay 5s 'https://gofile.io/d/<id>'
 ```
 
 ## Output Behavior
 
-MSD creates an album directory when the resolver returns an album/archive name:
+Spolia creates an album directory when the resolver returns an album/archive name:
 
 ```text
 downloads/
@@ -105,7 +105,7 @@ downloads/
 ```
 
 When no album name is available, files are written directly under `--output`.
-If neither `--output` nor `download_dir` is set, MSD uses the user's Downloads
+If neither `--output` nor `download_dir` is set, Spolia uses the user's Downloads
 directory, including localized XDG user-dirs on Linux.
 
 Filenames are sanitized for common filesystem restrictions:
@@ -115,7 +115,7 @@ Filenames are sanitized for common filesystem restrictions:
 - reserved device names are prefixed
 - names are truncated to fit common filesystem limits
 
-For creator/archive sites that expose source posts, MSD writes:
+For creator/archive sites that expose source posts, Spolia writes:
 
 ```text
 post-links.txt
@@ -135,15 +135,15 @@ When the download completes, the `.part` file is renamed to the final filename.
 
 Default behavior:
 
-- If the final file exists and size matches, MSD skips it.
-- If a `.part` file exists, MSD tries an HTTP range request and resumes.
-- If the server rejects the range, MSD restarts that file.
+- If the final file exists and size matches, Spolia skips it.
+- If a `.part` file exists, Spolia tries an HTTP range request and resumes.
+- If the server rejects the range, Spolia restarts that file.
 
 Use `--no-resume` to force fresh downloads.
 
 ## Errors
 
-MSD maps site handler errors into user-facing messages:
+Spolia maps site handler errors into user-facing messages:
 
 | Error | Meaning | What to try |
 |---|---|---|

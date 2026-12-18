@@ -1,12 +1,12 @@
-name: msd
+name: spolia
 arch: ${GOARCH}
 platform: linux
 version: ${VERSION}
 maintainer: Wasylq <wasylq@protonmail.com>
-description: Multi Site Downloader - allows downloading from many aggregating sites
+description: Downloads whole albums from file hosts and archives creator pages, with resume
 vendor: Wasylq
-homepage: https://github.com/Anastylosis/MSD
+homepage: https://github.com/Anastylosis/Spolia
 license: GPL-3.0-only
 contents:
-  - src: dist/msd
-    dst: /usr/bin/msd
+  - src: dist/spolia
+    dst: /usr/bin/spolia

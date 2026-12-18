@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/Anastylosis/MSD/site"
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const defaultBaseURL = "https://pixeldrain.com"

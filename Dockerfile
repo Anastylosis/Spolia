@@ -18,9 +18,9 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build \
     -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" \
-    -o /msd ./cmd/msd/
+    -o /spolia ./cmd/spolia/
 
 FROM alpine:3.24
 RUN apk add --no-cache ca-certificates
-COPY --from=builder /msd /usr/local/bin/msd
-ENTRYPOINT ["msd"]
+COPY --from=builder /spolia /usr/local/bin/spolia
+ENTRYPOINT ["spolia"]

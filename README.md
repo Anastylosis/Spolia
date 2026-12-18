@@ -1,10 +1,14 @@
-# MSD - Multi Site Downloader
+# Spolia
 
-[![CI](https://github.com/Anastylosis/MSD/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/MSD/actions/workflows/ci.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/MSD)](https://goreportcard.com/report/github.com/Anastylosis/MSD)
-[![codecov](https://codecov.io/gh/Anastylosis/MSD/branch/master/graph/badge.svg?token=JZM3FGDXL0)](https://codecov.io/gh/Anastylosis/MSD)
+[![CI](https://github.com/Anastylosis/Spolia/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/Spolia/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/Spolia)](https://goreportcard.com/report/github.com/Anastylosis/Spolia)
+[![codecov](https://codecov.io/gh/Anastylosis/Spolia/branch/master/graph/badge.svg?token=JZM3FGDXL0)](https://codecov.io/gh/Anastylosis/Spolia)
 
-MSD resolves supported album, folder, creator, and post URLs into downloadable files, then downloads them concurrently with resume support. It is meant for public links first, while still allowing optional site credentials when a site blocks guest access or requires an account token.
+*Spolia: stones taken from older buildings and reused in new ones.*
+
+Spolia was called MSD (Multi Site Downloader) until v0.3.0. See [Renamed from MSD](docs/configuration.md#renamed-from-msd) if you used it under that name.
+
+Spolia resolves supported album, folder, creator, and post URLs into downloadable files, then downloads them concurrently with resume support. It is meant for public links first, while still allowing optional site credentials when a site blocks guest access or requires an account token.
 
 ## Supported Sites
 
@@ -29,13 +33,13 @@ Pick one install route. Pre-built release binaries are simplest, packages are be
 
 ### Option 1: pre-built binary
 
-Download the archive for your platform from the [latest release](https://github.com/Anastylosis/MSD/releases/latest), extract it, and put `msd` on your `PATH`.
+Download the archive for your platform from the [latest release](https://github.com/Anastylosis/Spolia/releases/latest), extract it, and put `spolia` on your `PATH`.
 
 Asset names follow this pattern:
 
 ```text
-msd-<version>-<os>-<arch>.tar.gz
-msd-<version>-windows-amd64.zip
+spolia-<version>-<os>-<arch>.tar.gz
+spolia-<version>-windows-amd64.zip
 ```
 
 Release builds currently target:
@@ -49,44 +53,44 @@ Release builds currently target:
 Linux example:
 
 ```bash
-VERSION=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Anastylosis/MSD/releases/latest | sed 's|.*/||')
+VERSION=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Anastylosis/Spolia/releases/latest | sed 's|.*/||')
 ARCH=amd64
 
-curl -LO "https://github.com/Anastylosis/MSD/releases/download/${VERSION}/msd-${VERSION}-linux-${ARCH}.tar.gz"
-tar xzf "msd-${VERSION}-linux-${ARCH}.tar.gz"
-sudo install -m 0755 msd /usr/local/bin/msd
-msd --version
+curl -LO "https://github.com/Anastylosis/Spolia/releases/download/${VERSION}/spolia-${VERSION}-linux-${ARCH}.tar.gz"
+tar xzf "spolia-${VERSION}-linux-${ARCH}.tar.gz"
+sudo install -m 0755 spolia /usr/local/bin/spolia
+spolia --version
 ```
 
 macOS example:
 
 ```bash
-VERSION=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Anastylosis/MSD/releases/latest | sed 's|.*/||')
+VERSION=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Anastylosis/Spolia/releases/latest | sed 's|.*/||')
 ARCH=arm64    # use amd64 for Intel Macs
 
-curl -LO "https://github.com/Anastylosis/MSD/releases/download/${VERSION}/msd-${VERSION}-darwin-${ARCH}.tar.gz"
-tar xzf "msd-${VERSION}-darwin-${ARCH}.tar.gz"
-sudo install -m 0755 msd /usr/local/bin/msd
-msd --version
+curl -LO "https://github.com/Anastylosis/Spolia/releases/download/${VERSION}/spolia-${VERSION}-darwin-${ARCH}.tar.gz"
+tar xzf "spolia-${VERSION}-darwin-${ARCH}.tar.gz"
+sudo install -m 0755 spolia /usr/local/bin/spolia
+spolia --version
 ```
 
 Windows PowerShell example:
 
 ```powershell
-$Version = (Invoke-RestMethod -Uri "https://api.github.com/repos/Anastylosis/MSD/releases/latest").tag_name
+$Version = (Invoke-RestMethod -Uri "https://api.github.com/repos/Anastylosis/Spolia/releases/latest").tag_name
 
-Invoke-WebRequest -Uri "https://github.com/Anastylosis/MSD/releases/download/$Version/msd-$Version-windows-amd64.zip" -OutFile msd.zip
-Expand-Archive -Path msd.zip -DestinationPath .
+Invoke-WebRequest -Uri "https://github.com/Anastylosis/Spolia/releases/download/$Version/spolia-$Version-windows-amd64.zip" -OutFile spolia.zip
+Expand-Archive -Path spolia.zip -DestinationPath .
 
 New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\bin" | Out-Null
-Move-Item -Force msd.exe "$env:USERPROFILE\bin\msd.exe"
+Move-Item -Force spolia.exe "$env:USERPROFILE\bin\spolia.exe"
 [Environment]::SetEnvironmentVariable("Path", "$env:Path;$env:USERPROFILE\bin", "User")
 ```
 
 Restart the shell after changing `PATH`, then run:
 
 ```powershell
-msd --version
+spolia --version
 ```
 
 ### Option 2: Linux packages
@@ -94,30 +98,30 @@ msd --version
 Each tagged release publishes `.deb` and `.rpm` packages.
 
 ```bash
-TAG=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Anastylosis/MSD/releases/latest | sed 's|.*/||')
+TAG=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Anastylosis/Spolia/releases/latest | sed 's|.*/||')
 VERSION=${TAG#v}
 ARCH=amd64
 
 # Debian / Ubuntu
-curl -LO "https://github.com/Anastylosis/MSD/releases/download/${TAG}/msd_${VERSION}_${ARCH}.deb"
-sudo dpkg -i "msd_${VERSION}_${ARCH}.deb"
+curl -LO "https://github.com/Anastylosis/Spolia/releases/download/${TAG}/spolia_${VERSION}_${ARCH}.deb"
+sudo dpkg -i "spolia_${VERSION}_${ARCH}.deb"
 
 # Fedora / RHEL
-curl -LO "https://github.com/Anastylosis/MSD/releases/download/${TAG}/msd-${VERSION}-1.x86_64.rpm"
-sudo rpm -i "msd-${VERSION}-1.x86_64.rpm"
+curl -LO "https://github.com/Anastylosis/Spolia/releases/download/${TAG}/spolia-${VERSION}-1.x86_64.rpm"
+sudo rpm -i "spolia-${VERSION}-1.x86_64.rpm"
 ```
 
 Arch Linux:
 
 ```bash
-yay -S msd
+yay -S spolia
 ```
 
 ### Option 3: Docker
 
 ```bash
-docker pull ghcr.io/anastylosis/msd:latest
-docker run --rm ghcr.io/anastylosis/msd:latest --help
+docker pull ghcr.io/anastylosis/spolia:latest
+docker run --rm ghcr.io/anastylosis/spolia:latest --help
 ```
 
 For real downloads, mount an output directory:
@@ -127,7 +131,7 @@ docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD/downloads:/data" \
   -w /data \
-  ghcr.io/anastylosis/msd:latest \
+  ghcr.io/anastylosis/spolia:latest \
   'https://pixeldrain.com/l/<id>'
 ```
 
@@ -138,16 +142,16 @@ See [docs/docker.md](docs/docker.md) for config mounts, credentials, image tags,
 Requires Go 1.26.3 or newer, matching the `go` directive in [go.mod](go.mod).
 
 ```bash
-git clone https://github.com/Anastylosis/MSD
-cd MSD
+git clone https://github.com/Anastylosis/Spolia
+cd Spolia
 make build
-./msd --version
+./spolia --version
 ```
 
 Or install directly:
 
 ```bash
-go install github.com/Anastylosis/MSD/cmd/msd@latest
+go install github.com/Anastylosis/Spolia/cmd/spolia@latest
 ```
 
 ## Quick Start
@@ -155,25 +159,25 @@ go install github.com/Anastylosis/MSD/cmd/msd@latest
 Preview what would be downloaded:
 
 ```bash
-msd --dry-run 'https://pixeldrain.com/l/<id>'
+spolia --dry-run 'https://pixeldrain.com/l/<id>'
 ```
 
 Download into the current directory:
 
 ```bash
-msd 'https://pixeldrain.com/l/<id>'
+spolia 'https://pixeldrain.com/l/<id>'
 ```
 
 Choose an output directory:
 
 ```bash
-msd -o downloads 'https://pawchive.st/patreon/user/11111111'
+spolia -o downloads 'https://pawchive.st/patreon/user/11111111'
 ```
 
 Download multiple URLs in one run:
 
 ```bash
-msd -o downloads \
+spolia -o downloads \
   'https://pixeldrain.com/l/<id>' \
   'https://filester.si/f/<slug>'
 ```
@@ -181,13 +185,13 @@ msd -o downloads \
 Use a password for protected albums:
 
 ```bash
-msd --password 'album-password' 'https://gofile.io/d/<id>'
+spolia --password 'album-password' 'https://gofile.io/d/<id>'
 ```
 
 Use a Gofile token when available:
 
 ```bash
-MSD_GOFILE_TOKEN='your-token' msd 'https://gofile.io/d/<id>'
+SPOLIA_GOFILE_TOKEN='your-token' spolia 'https://gofile.io/d/<id>'
 ```
 
 Or place it in `config.yaml`:
@@ -198,11 +202,11 @@ sites:
     account_token: your-token
 ```
 
-Keys are optional. MSD tries guest/no-key access first unless a token is provided. If a site rejects anonymous access, MSD reports an authentication or rate-limit error instead of requiring credentials up front.
+Keys are optional. Spolia tries guest/no-key access first unless a token is provided. If a site rejects anonymous access, Spolia reports an authentication or rate-limit error instead of requiring credentials up front.
 
 ## Output Layout
 
-Downloads go under the configured output directory. By default, MSD uses the user's Downloads directory; `--output`, `MSD_DOWNLOAD_DIR`, or `download_dir` can override it. If the site provides an album/archive name, MSD creates a sanitized subdirectory:
+Downloads go under the configured output directory. By default, Spolia uses the user's Downloads directory; `--output`, `SPOLIA_DOWNLOAD_DIR`, or `download_dir` can override it. If the site provides an album/archive name, Spolia creates a sanitized subdirectory:
 
 ```text
 downloads/
@@ -213,7 +217,7 @@ downloads/
 
 Files are written to `.part` paths first, then renamed after completion. Existing complete files are skipped. Existing partial files are resumed unless `--no-resume` is set.
 
-For creator/archive sites that expose source posts, MSD writes `post-links.txt` beside the downloaded files.
+For creator/archive sites that expose source posts, Spolia writes `post-links.txt` beside the downloaded files.
 
 ## Config File
 
@@ -221,16 +225,16 @@ Optional YAML config lives at:
 
 | Platform | Path |
 |---|---|
-| Linux | `~/.config/msd/config.yaml` |
-| macOS | `~/Library/Application Support/msd/config.yaml` |
-| Windows | `%APPDATA%\msd\config.yaml` |
+| Linux | `~/.config/spolia/config.yaml` |
+| macOS | `~/Library/Application Support/spolia/config.yaml` |
+| Windows | `%APPDATA%\spolia\config.yaml` |
 
 Start from [config.example.yaml](config.example.yaml):
 
 ```bash
-mkdir -p ~/.config/msd
-cp config.example.yaml ~/.config/msd/config.yaml
-chmod 600 ~/.config/msd/config.yaml
+mkdir -p ~/.config/spolia
+cp config.example.yaml ~/.config/spolia/config.yaml
+chmod 600 ~/.config/spolia/config.yaml
 ```
 
 `download_dir` supports `~`, `$HOME`, environment variables, and `${XDG_DOWNLOAD_DIR}` for the platform Downloads folder.
@@ -270,7 +274,7 @@ make smoke
 make smoke-one SITE=pixeldrain
 ```
 
-Gofile live smoke tests may require `MSD_GOFILE_TOKEN`, `GOFILE_TOKEN`, or `sites.gofile.account_token` depending on the network and content.
+Gofile live smoke tests may require `SPOLIA_GOFILE_TOKEN`, `GOFILE_TOKEN`, or `sites.gofile.account_token` depending on the network and content.
 
 ## Troubleshooting
 

@@ -11,10 +11,8 @@ docs/
 
 # Build artifacts
 dist/
-msd
-msd.exe
-MSD
-MSD.exe
+spolia
+spolia.exe
 coverage.out
 test-output.txt
 
