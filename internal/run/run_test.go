@@ -50,7 +50,7 @@ func (r *recorder) LinkResolved(*LinkResult) {}
 func (r *recorder) LinkDone(res *LinkResult) {
 	r.mu.Lock()
 	r.done = append(r.done, res.Link.URL)
-	if res.Site != "" && res.Elapsed <= 0 {
+	if res.Downloaded > 0 && res.Elapsed <= 0 {
 		r.noElapsed = append(r.noElapsed, res.Link.URL)
 	}
 	r.mu.Unlock()
