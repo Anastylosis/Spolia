@@ -80,14 +80,14 @@ func TestResolveCreator(t *testing.T) {
 		t.Fatalf("len(Files) = %d, want 3", len(album.Files))
 	}
 
-	if album.Files[0].ID != "https://img1.coomerfans.com/storage/2/sy/fa/hash.jpg" {
-		t.Errorf("file[0].ID = %q", album.Files[0].ID)
+	if album.Files[0].ID != "/storage/2/sy/fa/hash.jpg" || album.Files[0].Ref != "https://img1.coomerfans.com/storage/2/sy/fa/hash.jpg" {
+		t.Errorf("file[0] ID = %q, Ref = %q", album.Files[0].ID, album.Files[0].Ref)
 	}
 	if !strings.Contains(album.Files[0].Name, "2025-03-05 - Sample Post - 83817107 - 01 - hash.jpg") {
 		t.Errorf("file[0].Name = %q", album.Files[0].Name)
 	}
-	if album.Files[2].ID != "https://img2.coomerfans.com/storage/2/aa/bb/movie.mp4" {
-		t.Errorf("file[2].ID = %q", album.Files[2].ID)
+	if album.Files[2].Ref != "https://img2.coomerfans.com/storage/2/aa/bb/movie.mp4" {
+		t.Errorf("file[2].Ref = %q", album.Files[2].Ref)
 	}
 	if album.Files[0].Size != -1 {
 		t.Errorf("file[0].Size = %d, want -1", album.Files[0].Size)
@@ -169,8 +169,9 @@ func TestResolve_Empty(t *testing.T) {
 func TestDownloadRequest(t *testing.T) {
 	c := &CoomerFans{}
 	req, err := c.DownloadRequest(context.Background(), site.File{
-		ID:   "https://img1.coomerfans.com/storage/2/sy/fa/hash.jpg",
+		ID:   "/storage/2/sy/fa/hash.jpg",
 		Name: "hash.jpg",
+		Ref:  "https://img1.coomerfans.com/storage/2/sy/fa/hash.jpg",
 	})
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)

@@ -199,8 +199,13 @@ func (c *CoomerFans) parsePostPage(ctx context.Context, pageURL string, ref post
 
 		index := len(files) + 1
 		name := postFileName(ref.id, date, title, index, media.name)
+		id := media.url
+		if u, err := url.Parse(media.url); err == nil {
+			id = u.Path
+		}
 		files = append(files, site.File{
-			ID:   media.url,
+			ID:   id,
+			Ref:  media.url,
 			Name: name,
 			Size: -1,
 			URL:  meta.URL,
@@ -339,11 +344,11 @@ func parsePostPath(rawPath string) *postRef {
 }
 
 func (c *CoomerFans) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {
-	if _, ok := mediaURL(file.ID); !ok {
+	if _, ok := mediaURL(file.Ref); !ok {
 		return nil, fmt.Errorf("coomerfans: no download link for %s", file.ID)
 	}
 	return &site.DownloadRequest{
-		URL: file.ID,
+		URL: file.Ref,
 		Headers: http.Header{
 			"User-Agent": {userAgent},
 			"Referer":    {c.baseURL() + "/"},

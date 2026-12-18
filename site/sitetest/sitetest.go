@@ -93,8 +93,8 @@ func Album(t testing.TB, s site.Site, album *site.Album) {
 			t.Errorf("%s: ID %q is not unique", where, f.ID)
 		}
 		ids[f.ID] = true
-		if signedRe.MatchString(f.ID) {
-			t.Errorf("%s: ID %q looks like a signed link; put links in Ref", where, f.ID)
+		if lower := strings.ToLower(f.ID); strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+			t.Errorf("%s: ID %q is a link; IDs go into source records, so put links in Ref", where, f.ID)
 		}
 		if strings.TrimSpace(f.Name) == "" {
 			t.Errorf("file %d: empty Name", i)
