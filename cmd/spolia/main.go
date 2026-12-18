@@ -167,7 +167,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 	defer stop()
 
 	dryRun, _ := flags.GetBool("dry-run")
-	disp := newDisplay(stderr, isTerminal(stderr) && format == "text", dryRun, cfg.DownloadDir)
+	disp := newDisplay(stderr, isTerminal(stderr) && format == "text" && enableVT(stderr), dryRun, cfg.DownloadDir)
 	if format == "json" {
 		disp.json = newJSONWriter(stdout, cfg.DownloadDir)
 	}
