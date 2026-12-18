@@ -33,26 +33,27 @@ type jsonError struct {
 }
 
 type linkJSON struct {
-	URL        string      `json:"url"`
-	Site       string      `json:"site,omitempty"`
-	Album      string      `json:"album,omitempty"`
-	Kind       string      `json:"kind,omitempty"`
-	Status     run.Status  `json:"status"`
-	Files      int         `json:"files"`
-	Downloaded int         `json:"downloaded"`
-	Present    int         `json:"present"`
-	Failed     int         `json:"failed"`
-	Duplicates int         `json:"duplicates"`
-	Before     int         `json:"before"`
-	Excluded   int         `json:"excluded"`
-	StateError string      `json:"stateError,omitempty"`
-	Owned      int         `json:"owned"`
-	Maybe      []maybeJSON `json:"maybe,omitempty"`
-	Bytes      int64       `json:"bytes"`
-	Failures   []fileJSON  `json:"failures,omitempty"`
-	NoRecord   []fileJSON  `json:"recordFailures,omitempty"`
-	Planned    []fileJSON  `json:"planned,omitempty"`
-	Elapsed    float64     `json:"elapsedSeconds"`
+	URL          string      `json:"url"`
+	Site         string      `json:"site,omitempty"`
+	Album        string      `json:"album,omitempty"`
+	Kind         string      `json:"kind,omitempty"`
+	Status       run.Status  `json:"status"`
+	Files        int         `json:"files"`
+	Downloaded   int         `json:"downloaded"`
+	Present      int         `json:"present"`
+	Failed       int         `json:"failed"`
+	Duplicates   int         `json:"duplicates"`
+	Before       int         `json:"before"`
+	Excluded     int         `json:"excluded"`
+	StoppedEarly bool        `json:"stoppedEarly,omitempty"`
+	StateError   string      `json:"stateError,omitempty"`
+	Owned        int         `json:"owned"`
+	Maybe        []maybeJSON `json:"maybe,omitempty"`
+	Bytes        int64       `json:"bytes"`
+	Failures     []fileJSON  `json:"failures,omitempty"`
+	NoRecord     []fileJSON  `json:"recordFailures,omitempty"`
+	Planned      []fileJSON  `json:"planned,omitempty"`
+	Elapsed      float64     `json:"elapsedSeconds"`
 }
 
 type maybeJSON struct {
@@ -102,7 +103,7 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 	out := linkJSON{
 		URL: r.Link.URL, Site: r.Site, Status: r.Status,
 		Files: r.Files, Downloaded: r.Downloaded, Present: r.Present, Failed: r.Failed,
-		Duplicates: r.Duplicates, Before: r.Before, Excluded: r.Excluded, Owned: r.Owned, Bytes: r.Bytes,
+		Duplicates: r.Duplicates, Before: r.Before, Excluded: r.Excluded, StoppedEarly: r.StoppedEarly, Owned: r.Owned, Bytes: r.Bytes,
 		Elapsed: r.Elapsed.Seconds(),
 	}
 	if r.Album != nil {

@@ -40,6 +40,7 @@ Summary line, always last:
 | `files` | Files this link set out to fetch, after the skips below. |
 | `downloaded`, `present`, `failed` | Of those: fetched now, already complete on disk, failed. |
 | `duplicates` | Files skipped because an earlier link of the run already had them. |
+| `stoppedEarly` | Present and true when `--new` stopped a creator listing at posts an earlier run listed. |
 | `before` | Files `--new` skipped because an earlier run fetched them. |
 | `excluded` | Files outside `--since`, `--until` or `--type`. |
 | `stateError` | Present when the state could not be updated; the downloads still count. |

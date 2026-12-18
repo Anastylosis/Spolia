@@ -129,6 +129,7 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 		}
 	}
 
+	album.StoppedEarly = stopped
 	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("redgifs: %w: no downloadable files for %s %s", site.ErrNotFound, ref.kind, ref.id)
 	}

@@ -53,6 +53,16 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+func TestResolveSeen(t *testing.T) {
+	album, err := newTest(t).Resolve(context.Background(), "https://creator.example/u/jane", site.Options{Seen: func(string) bool { return true }})
+	if err != nil {
+		t.Fatalf("nothing new must not be an error: %v", err)
+	}
+	if len(album.Files) != 0 || !album.StoppedEarly {
+		t.Errorf("files %d, stopped %v: want none and stopped", len(album.Files), album.StoppedEarly)
+	}
+}
+
 func TestResolveEmpty(t *testing.T) {
 	_, err := newTest(t).Resolve(context.Background(), "https://creator.example/u/empty", site.Options{})
 	if !errors.Is(err, site.ErrNotFound) {

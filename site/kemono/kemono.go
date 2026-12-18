@@ -99,6 +99,7 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) 
 		}
 	}
 
+	album.StoppedEarly = stopped
 	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("kemono: %w: no downloadable files for %s/%s", site.ErrNotFound, service, creatorID)
 	}

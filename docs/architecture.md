@@ -61,8 +61,10 @@ type Site interface {
 }
 ```
 
-`Options` carries what the user gave for this one link, such as an album
-password. `Limits` holds the site's default concurrency and its delays between
+`Options` carries what the user gave for this one link: an album password,
+whether to fetch previews instead of originals, and, with `--new`, a `Seen`
+function that creator handlers use to stop listing at posts an earlier run
+already listed (see [state.md](state.md)). `Limits` holds the site's default concurrency and its delays between
 resolve and download requests.
 
 One handler instance serves every URL it matches, and several links can be

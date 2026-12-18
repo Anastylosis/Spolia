@@ -69,6 +69,9 @@ func (d *display) LinkResolved(r *run.LinkResult) {
 	if len(notes) > 0 {
 		_, _ = fmt.Fprintf(&b, " (skipping %s)", strings.Join(notes, ", "))
 	}
+	if r.StoppedEarly {
+		b.WriteString("; listing stopped at posts seen before")
+	}
 	for _, m := range r.Maybe {
 		fmt.Fprintf(&b, "\n    maybe owned: %s\n      looks like %q (%s)", m.File.Name, m.Like, m.How)
 	}

@@ -99,6 +99,7 @@ func (i *Instagram) resolveProfile(ctx context.Context, username string, seen fu
 		i.addConnection(album, conn, dateCounts, seenPosts)
 	}
 
+	album.StoppedEarly = stopped
 	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("instagram: %w: no downloadable files for %s", site.ErrNotFound, username)
 	}

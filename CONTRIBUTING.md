@@ -80,6 +80,18 @@ in with credentials the user supplies.
 | `File.Folder` | `/`-separated path inside the album, for hosts with nested folders. |
 | `File.Post` | Creator handlers: the post's ID, title, page, text and date. |
 | `File.Ref` | Anything `DownloadRequest` needs, such as a link from the listing. Never shown or written to disk. |
+| `Album.PostIDs` | Creator handlers: every post listed, including posts without files. |
+| `Album.StoppedEarly` | Creator handlers: set when `Options.Seen` ended the listing. |
+
+### What Resolve receives
+
+`site.Options` carries the user's choices for one link:
+
+| Field | Handlers that use it |
+|---|---|
+| `Password` | Hosts with protected albums or folders. |
+| `Thumbnails` | Creator handlers whose site has previews. Give previews their own `ID` (append `:thumbnail`) and name (` (thumbnail)` before the extension), so a preview never counts as the original. |
+| `Seen` | Creator handlers that list newest first. After fetching each page, call `site.AllSeen(opts.Seen, ids)` with the page's post IDs; if true, set `Album.StoppedEarly` and stop. An empty album is then not an error. Never stop on a single seen post: pinned posts come first. The creator template shows it. |
 
 The handler should return typed errors from `site/site.go` whenever possible:
 

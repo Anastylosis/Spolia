@@ -123,6 +123,7 @@ func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, opts site.Optio
 		pageURL = nextPage
 	}
 
+	album.StoppedEarly = stopped
 	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("coomerfans: %w: no downloadable files for %s", site.ErrNotFound, creator.creatorID)
 	}

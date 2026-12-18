@@ -75,7 +75,7 @@ type postsPage struct {
 	} `json:"posts"`
 }
 
-func (c *Creator) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
+func (c *Creator) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("creator: %w: %s", site.ErrNotFound, rawURL)
@@ -98,6 +98,15 @@ func (c *Creator) Resolve(ctx context.Context, rawURL string, _ site.Options) (*
 		}
 		if p.Creator != "" {
 			album.Name = p.Creator
+		}
+		// With --new, stop at a page whose posts an earlier run all listed.
+		ids := make([]string, len(p.Posts))
+		for i, post := range p.Posts {
+			ids[i] = post.ID
+		}
+		if site.AllSeen(opts.Seen, ids) {
+			album.StoppedEarly = true
+			break
 		}
 		for _, post := range p.Posts {
 			meta := &site.Post{
@@ -126,7 +135,7 @@ func (c *Creator) Resolve(ctx context.Context, rawURL string, _ site.Options) (*
 			break
 		}
 	}
-	if len(album.Files) == 0 {
+	if len(album.Files) == 0 && !album.StoppedEarly {
 		return nil, fmt.Errorf("creator: %w: no files for %s", site.ErrNotFound, user)
 	}
 	return album, nil

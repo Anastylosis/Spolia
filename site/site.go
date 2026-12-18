@@ -88,6 +88,8 @@ type Album struct {
 	// PostIDs lists every post a creator handler listed, files or not. A
 	// post without files still counts when a later run looks for seen pages.
 	PostIDs []string
+	// StoppedEarly is set when Options.Seen ended the listing.
+	StoppedEarly bool
 }
 
 type DownloadRequest struct {

@@ -43,8 +43,10 @@ type LinkResult struct {
 	Duplicates int // already handled by an earlier link of this run
 	Before     int // fetched by an earlier run (New)
 	Excluded   int // left out by Select
-	Owned      int // in the library already (Filter)
-	Maybe      []Judged
+	// StoppedEarly says the listing ended at posts an earlier run listed.
+	StoppedEarly bool
+	Owned        int // in the library already (Filter)
+	Maybe        []Judged
 
 	engine.Result
 
@@ -200,6 +202,7 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		album.URL = res.Link.URL
 	}
 	res.Album = album
+	res.StoppedEarly = album.StoppedEarly
 
 	listed := postIDs(album)
 	files := album.Files[:0:0]
