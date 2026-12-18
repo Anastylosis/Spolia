@@ -28,7 +28,7 @@ https://gofile.io/d/two password=s3cret
 }
 
 func TestParseErrors(t *testing.T) {
-	for _, in := range []string{"https://x.test/a nope", "https://x.test/a color=red"} {
+	for _, in := range []string{"https://x.test/a nope", "https://x.test/a color=red", "/srv/videos", "bunkr.cr/a/x"} {
 		if _, err := Parse(strings.NewReader(in), "f"); err == nil {
 			t.Errorf("Parse(%q) = nil error", in)
 		}

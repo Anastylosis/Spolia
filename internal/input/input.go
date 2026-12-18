@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 
 	"github.com/Anastylosis/Spolia/site"
@@ -42,9 +43,21 @@ func Parse(r io.Reader, name string) ([]Link, error) {
 	return links, nil
 }
 
+// Check reports whether u is an http(s) link.
+func Check(u string) error {
+	p, err := url.Parse(u)
+	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
+		return fmt.Errorf("%q is not an http(s) link", u)
+	}
+	return nil
+}
+
 func parseLine(line string) (Link, error) {
 	fields := strings.Fields(line)
 	link := Link{URL: fields[0]}
+	if err := Check(link.URL); err != nil {
+		return link, err
+	}
 	for _, f := range fields[1:] {
 		key, value, ok := strings.Cut(f, "=")
 		if !ok {

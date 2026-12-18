@@ -16,6 +16,8 @@ HANDOFF*.md
 *.db
 *.csv
 *.json
+# Saved pages and API answers for handler tests
+!**/testdata/**
 
 # Test binary, built with `go test -c`
 *.test

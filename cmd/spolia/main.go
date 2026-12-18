@@ -290,6 +290,9 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link
 			}
 			continue
 		}
+		if err := input.Check(a); err != nil {
+			return nil, fmt.Errorf("%w; to compare against a folder, write --missing=DIR", err)
+		}
 		links = append(links, input.Link{URL: a, From: fmt.Sprintf("argument %d", i+1)})
 	}
 	for i := range links {
