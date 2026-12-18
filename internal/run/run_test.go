@@ -40,8 +40,9 @@ func (f *fakeSite) DownloadRequest(_ context.Context, file site.File) (*site.Dow
 }
 
 type recorder struct {
-	mu   sync.Mutex
-	done []string
+	mu        sync.Mutex
+	done      []string
+	noElapsed []string
 }
 
 func (r *recorder) LinkStarted(*LinkResult)  {}
@@ -49,6 +50,9 @@ func (r *recorder) LinkResolved(*LinkResult) {}
 func (r *recorder) LinkDone(res *LinkResult) {
 	r.mu.Lock()
 	r.done = append(r.done, res.Link.URL)
+	if res.Site != "" && res.Elapsed <= 0 {
+		r.noElapsed = append(r.noElapsed, res.Link.URL)
+	}
 	r.mu.Unlock()
 }
 func (r *recorder) Progress(*LinkResult) engine.ProgressReporter { return engine.NoopReporter{} }
@@ -124,6 +128,9 @@ func TestRun(t *testing.T) {
 			t.Errorf("%s: status %s, downloaded %d, dups %d, owned %d; want %+v (err %v)",
 				got.Link.URL, got.Status, got.Downloaded, got.Duplicates, got.Owned, w, got.Err)
 		}
+	}
+	if len(ev.noElapsed) > 0 {
+		t.Errorf("LinkDone saw no elapsed time for %v", ev.noElapsed)
 	}
 	if !errors.Is(res[5].Err, ErrUnsupported) {
 		t.Errorf("unsupported link error = %v", res[5].Err)

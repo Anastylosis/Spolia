@@ -152,13 +152,16 @@ func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
 
 func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *semaphore.Weighted, seen *seenFiles) {
 	start := time.Now()
-	defer func() { res.Elapsed = time.Since(start) }()
 	r.started(res)
+	done := func() {
+		res.Elapsed = time.Since(start)
+		r.done(res)
+	}
 
 	album, err := s.Resolve(ctx, res.Link.URL, res.Link.Options)
 	if err != nil {
 		res.Status, res.Err = failure(ctx, err), err
-		r.done(res)
+		done()
 		return
 	}
 	if album.URL == "" {
@@ -180,7 +183,7 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		fr, err := r.Filter(ctx, res.Site, album)
 		if err != nil {
 			res.Status, res.Err = failure(ctx, err), err
-			r.done(res)
+			done()
 			return
 		}
 		album, res.Owned, res.NotVideo, res.Maybe = fr.Album, fr.Owned, fr.NotVideo, fr.Maybe
@@ -196,13 +199,13 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 			res.Status = Failed
 		}
 		r.resolved(res)
-		r.done(res)
+		done()
 		return
 	}
 	r.resolved(res)
 	if len(album.Files) == 0 {
 		res.Status = Done
-		r.done(res)
+		done()
 		return
 	}
 
@@ -221,7 +224,7 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 	default:
 		res.Status = Done
 	}
-	r.done(res)
+	done()
 }
 
 func failure(ctx context.Context, err error) Status {
