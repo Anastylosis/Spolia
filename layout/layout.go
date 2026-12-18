@@ -14,7 +14,7 @@ import (
 const (
 	DefaultHost    = "{site}/{album}/{folder}/{file}"
 	DefaultCreator = "{site}/{creator}/{file}"
-	DefaultStudio  = "{site}/{album}/{file}"
+	DefaultStudio  = "{site}/{album}/{folder}/{file}"
 )
 
 // fileNameMax leaves room under the usual 255-byte limit for the suffixes

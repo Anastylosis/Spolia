@@ -250,3 +250,70 @@ func TestPostID(t *testing.T) {
 		}
 	}
 }
+
+func galleryPages() map[string]string {
+	pages := standardPages()
+	pages["/members/new/galleries.php?p=1"] = `<html><body><a href='?action=show_gallery&id=1'>x</a><a href='?action=show_gallery&id=2'>y</a></body></html>`
+	pages["/members/new/galleries.php?p=2"] = `<html><body></body></html>`
+	for _, id := range []string{"1", "2"} {
+		pages["/members/new/galleries.php?action=show_gallery&id="+id] = `<html><body>` +
+			`<a href='?action=show_pic&id=` + id + `&n=0'><img src='../content_pics/` + id + `/thumbnails/tnHD 10.jpg'></a>` +
+			`<a href='?action=show_pic&id=` + id + `&n=1'><img src='../content_pics/` + id + `/thumbnails/tnHD 11.jpg'></a>` +
+			`<img src='images/logo.png'></body></html>`
+	}
+	return pages
+}
+
+func TestGalleries(t *testing.T) {
+	f := newFake(t, galleryPages())
+	p := f.handler()
+	link := f.ts.URL + "/members/new/"
+
+	album, err := p.Resolve(context.Background(), link, site.Options{Types: []string{"image"}})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	sitetest.Album(t, p, album)
+	if len(album.Files) != 4 {
+		t.Fatalf("got %d files, want 4 photos", len(album.Files))
+	}
+	ph := album.Files[0]
+	if ph.Folder != "Photos/1" || ph.Name != "HD 10.jpg" || !strings.HasSuffix(ph.Ref, "/members/content_pics/1/HD%2010.jpg") {
+		t.Errorf("photo = %+v", ph)
+	}
+	for _, r := range f.requests {
+		if strings.Contains(r, "videos.php") {
+			t.Errorf("--type image still listed videos: %s", r)
+		}
+	}
+
+	f.requests = nil
+	seen := func(id string) bool { return strings.HasSuffix(id, ":g1") }
+	album, err = p.Resolve(context.Background(), link, site.Options{Types: []string{"image"}, Seen: seen})
+	if err != nil {
+		t.Fatalf("Resolve with seen: %v", err)
+	}
+	if len(album.Files) != 2 || album.Files[0].Folder != "Photos/2" {
+		t.Errorf("seen set 1: files %d", len(album.Files))
+	}
+	for _, r := range f.requests {
+		if strings.Contains(r, "show_gallery&id=1") {
+			t.Errorf("opened a set fetched before: %s", r)
+		}
+	}
+
+	all, err := p.Resolve(context.Background(), link, site.Options{})
+	if err != nil || len(all.Files) != 7 {
+		t.Errorf("videos and photos together: %d files, %v", len(all.Files), err)
+	}
+}
+
+func TestPhotosOnlySite(t *testing.T) {
+	pages := galleryPages()
+	pages["/members/new/videos.php?p=1"] = `<html><body>There are no videos for this site.</body></html>`
+	f := newFake(t, pages)
+	album, err := f.handler().Resolve(context.Background(), f.ts.URL+"/members/new/", site.Options{})
+	if err != nil || len(album.Files) != 4 {
+		t.Errorf("a site with photos only: %v, %d files", err, len(album.Files))
+	}
+}

@@ -245,20 +245,61 @@ func (p *PornNerd) Resolve(ctx context.Context, raw string, opts site.Options) (
 		return album, nil
 	}
 
+	listed := 0
+	if wants(opts.Types, "video") {
+		n, err := p.videos(ctx, m, root, album, opts)
+		if err != nil {
+			return nil, err
+		}
+		listed += n
+	}
+	if wants(opts.Types, "image") {
+		if listed > 0 || album.StoppedEarly {
+			if err := p.wait(ctx); err != nil {
+				return nil, err
+			}
+		}
+		n, err := p.galleries(ctx, m, root, album, opts)
+		if err != nil {
+			return nil, err
+		}
+		listed += n
+	}
+	if len(album.Files) == 0 && !album.StoppedEarly && listed == 0 {
+		return nil, fmt.Errorf("pornnerd: %w: %s has no videos or photos", site.ErrNotFound, m.Name)
+	}
+	return album, nil
+}
+
+// wants reports whether a --type list asks for kind; an empty list asks for
+// everything.
+func wants(types []string, kind string) bool {
+	if len(types) == 0 {
+		return true
+	}
+	for _, t := range types {
+		if t == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *PornNerd) videos(ctx context.Context, m member, root *url.URL, album *site.Album, opts site.Options) (int, error) {
 	var listed []card
 	seenIDs := map[string]bool{}
 	for n := 1; n <= maxPages; n++ {
 		if n > 1 {
 			if err := p.wait(ctx); err != nil {
-				return nil, err
+				return 0, err
 			}
 		}
 		doc, err := p.page(ctx, m.Root+"videos.php?p="+strconv.Itoa(n))
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 		if n == 1 && strings.Contains(doc.Text(), "There are no videos for this site") {
-			return nil, fmt.Errorf("pornnerd: %w: %s has no videos", site.ErrNotFound, m.Name)
+			return 0, nil
 		}
 		page := cards(doc)
 		var fresh []card
@@ -288,7 +329,7 @@ func (p *PornNerd) Resolve(ctx context.Context, raw string, opts site.Options) (
 		}
 		if i > 0 {
 			if err := p.wait(ctx); err != nil {
-				return nil, err
+				return 0, err
 			}
 		}
 		f, err := p.scene(ctx, m, c, opts.Quality)
@@ -296,14 +337,89 @@ func (p *PornNerd) Resolve(ctx context.Context, raw string, opts site.Options) (
 			if errors.Is(err, errNoVideo) {
 				continue
 			}
-			return nil, err
+			return 0, err
 		}
 		album.Files = append(album.Files, f)
 	}
-	if len(album.Files) == 0 && !album.StoppedEarly && len(listed) == 0 {
-		return nil, fmt.Errorf("pornnerd: %w: no videos listed for %s", site.ErrNotFound, m.Name)
+	return len(listed), nil
+}
+
+var (
+	galleryID = regexp.MustCompile(`action=show_gallery&id=(\d+)`)
+	thumbPath = regexp.MustCompile(`content_pics/(\d+)/thumbnails/tn([^/]+)$`)
+)
+
+// galleries adds the site's photo sets, each in its own folder. The list is
+// oldest first and short, so it is always read whole; with Seen, sets fetched
+// before are not opened again.
+func (p *PornNerd) galleries(ctx context.Context, m member, root *url.URL, album *site.Album, opts site.Options) (int, error) {
+	var sets []string
+	seen := map[string]bool{}
+	for n := 1; n <= maxPages; n++ {
+		if n > 1 {
+			if err := p.wait(ctx); err != nil {
+				return 0, err
+			}
+		}
+		doc, err := p.page(ctx, m.Root+"galleries.php?p="+strconv.Itoa(n))
+		if err != nil {
+			if errors.Is(err, site.ErrNotFound) && n == 1 {
+				return 0, nil
+			}
+			return 0, err
+		}
+		fresh := 0
+		doc.Find("a[href]").Each(func(_ int, a *goquery.Selection) {
+			if g := galleryID.FindStringSubmatch(a.AttrOr("href", "")); g != nil && !seen[g[1]] {
+				seen[g[1]] = true
+				sets = append(sets, g[1])
+				fresh++
+			}
+		})
+		if fresh == 0 {
+			break
+		}
 	}
-	return album, nil
+
+	for _, id := range sets {
+		pid := postID(root, "g"+id)
+		album.PostIDs = append(album.PostIDs, pid)
+		if opts.Seen != nil && opts.Seen(pid) {
+			continue
+		}
+		if err := p.wait(ctx); err != nil {
+			return 0, err
+		}
+		link := m.Root + "galleries.php?action=show_gallery&id=" + id
+		doc, err := p.page(ctx, link)
+		if err != nil {
+			return 0, err
+		}
+		post := &site.Post{ID: pid, Title: "Photos " + id, URL: link}
+		base, _ := url.Parse(link)
+		doc.Find("img[src]").Each(func(_ int, img *goquery.Selection) {
+			src := img.AttrOr("src", "")
+			t := thumbPath.FindStringSubmatch(src)
+			if t == nil || t[1] != id {
+				return
+			}
+			full, err := base.Parse(strings.Replace(src, "/thumbnails/tn"+t[2], "/"+t[2], 1))
+			if err != nil {
+				return
+			}
+			full.Scheme = "https"
+			album.Files = append(album.Files, site.File{
+				ID:     pid + ":" + t[2],
+				Name:   t[2],
+				Size:   -1,
+				URL:    link,
+				Folder: "Photos/" + id,
+				Post:   post,
+				Ref:    full.String(),
+			})
+		})
+	}
+	return len(sets), nil
 }
 
 // findCard looks a scene up in the list, newest first, for the date only the

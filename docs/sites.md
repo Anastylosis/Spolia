@@ -185,8 +185,10 @@ https://www.pornnerdnetwork.com/members/IvoryCane/
 https://www.aggressivepass.com/members/AshOnFire/
 ```
 
-Any link on a network site works; the site's whole video list is fetched,
-newest first. A `videos.php?action=view&id=N` link fetches that one scene.
+Any link on a network site works: Spolia fetches the site's videos (newest
+first) and its photo sets. A `videos.php?action=view&id=N` link fetches that
+one scene. `--type video` or `--type image` fetches only one of the two, and
+does not even list the other.
 
 Login: put it in the config file, in whichever form you prefer:
 
@@ -221,7 +223,10 @@ Notes:
 - `--new` stops at the first page of scenes an earlier run listed, as for
   creator pages.
 - Requests are a second apart, to be gentle with a paid account.
-- Sites with no videos say so with a not-found error.
+- Photo sets have no titles or dates on the sites; each goes into its own
+  folder, `Photos/<set number>/`, with the photos' own filenames. With `--new`,
+  a set fetched before is not opened again.
+- Sites with neither videos nor photos say so with a not-found error.
 - A members area lists only its recent scenes (Wicked Sexy Melanie: 106, back
   to January 2026, as of December 2026). Older scenes are not reachable from
   the members area, so Spolia cannot fetch them either.

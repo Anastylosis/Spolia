@@ -244,7 +244,7 @@ Files are placed under the output directory by a layout pattern. The defaults:
 |---|---|---|
 | File host album or file | `{site}/{album}/{folder}/{file}` | `bunkr/Trip/clip.mp4` |
 | Creator page or post | `{site}/{creator}/{file}` | `kemono/patreon-123-jane/2025-03-05 - Title - 1 - 01 - a.jpg` |
-| Studio (members area) | `{site}/{album}/{file}` | `pornnerd/Wicked Sexy Melanie/2026-12-17 - Title - 2715.mp4` |
+| Studio (members area) | `{site}/{album}/{folder}/{file}` | `pornnerd/Wicked Sexy Melanie/2026-12-17 - Title - 2715.mp4`, photos in `…/Photos/4/` |
 
 Creator handlers already start each filename with the post date, so the default
 creator pattern does not add it again.

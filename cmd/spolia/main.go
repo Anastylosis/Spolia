@@ -392,6 +392,11 @@ func loadCookies(cmd *cobra.Command, fromConfig []string) ([]*http.Cookie, error
 	return out, nil
 }
 
+func mustStrings(cmd *cobra.Command, name string) []string {
+	v, _ := cmd.Flags().GetStringSlice(name)
+	return v
+}
+
 func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles []string) ([]input.Link, error) {
 	password, _ := cmd.Flags().GetString("password")
 	files, _ := cmd.Flags().GetStringArray("input")
@@ -444,6 +449,10 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 		return nil, err
 	}
 	quality, _ := cmd.Flags().GetString("quality")
+	var types []string
+	for _, t := range mustStrings(cmd, "type") {
+		types = append(types, strings.ToLower(strings.TrimSpace(t)))
+	}
 	thumbs, _ := cmd.Flags().GetBool("thumbnails")
 	oldThumbs, _ := cmd.Flags().GetBool("kemono-thumbnails")
 	for i := range links {
@@ -453,6 +462,7 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 		links[i].Options.Thumbnails = thumbs || oldThumbs
 		links[i].Options.Cookies = cookies
 		links[i].Options.Quality = quality
+		links[i].Options.Types = types
 	}
 	return links, nil
 }

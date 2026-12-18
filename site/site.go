@@ -44,6 +44,9 @@ type Options struct {
 	// Thumbnails asks creator handlers for previews instead of originals,
 	// where the site has them.
 	Thumbnails bool
+	// Types, when set, lists the kinds of file wanted ("video", "image",
+	// "other"), so a handler can skip listing the rest.
+	Types []string
 	// Quality picks a studio rendition: "" or "best", "smallest", or a
 	// maximum height such as "720".
 	Quality string
