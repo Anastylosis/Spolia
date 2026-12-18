@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ type Config struct {
 	Layout         LayoutConfig  `yaml:"layout"`
 	Records        bool          `yaml:"records"`
 	Library        LibraryConfig `yaml:"library"`
+	State          string        `yaml:"state"`
 	Sites          SitesConfig   `yaml:"sites"`
 
 	// Notices are deprecation warnings for the CLI to print.
@@ -121,6 +123,29 @@ func (cfg *Config) env(name string) string {
 		return v
 	}
 	return ""
+}
+
+// DefaultStatePath is where the state lives unless the config says otherwise:
+// $XDG_DATA_HOME/spolia on Linux (~/.local/share), the user's application
+// data folder elsewhere.
+func DefaultStatePath() string {
+	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
+		return filepath.Join(d, "spolia", "state.db")
+	}
+	switch runtime.GOOS {
+	case "linux", "freebsd", "openbsd", "netbsd":
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, ".local", "share", "spolia", "state.db")
+		}
+	case "windows":
+		if d := os.Getenv("LocalAppData"); d != "" {
+			return filepath.Join(d, "spolia", "state.db")
+		}
+	}
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "spolia", "state.db")
+	}
+	return "spolia-state.db"
 }
 
 func defaultDownloadDir() string {

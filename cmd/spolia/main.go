@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sort"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,9 +23,11 @@ import (
 	"github.com/Anastylosis/Spolia/internal/config"
 	"github.com/Anastylosis/Spolia/internal/input"
 	"github.com/Anastylosis/Spolia/internal/run"
+	"github.com/Anastylosis/Spolia/internal/state"
 	"github.com/Anastylosis/Spolia/layout"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
+	"github.com/Anastylosis/Spolia/site/kit"
 
 	_ "github.com/Anastylosis/Spolia/site/all"
 )
@@ -51,6 +55,7 @@ type configError struct{ error }
 type libraryError struct{ error }
 
 func main() {
+	kit.Agent = "Spolia/" + version + " (+https://github.com/Anastylosis/Spolia)"
 	os.Exit(execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
@@ -91,6 +96,13 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	f.Lookup("missing").NoOptDefVal = fromConfig
 	f.Bool("maybe", false, "with --missing, also fetch videos that only resemble a library entry")
 	f.String("performer", "", "with --missing, compare near matches only against this performer's entries")
+	f.Bool("new", false, "skip files any earlier run fetched, even if they have moved, and stop creator listings at posts fetched before")
+	f.Bool("full", false, "with --new, walk every creator listing to the end instead of stopping at posts fetched before")
+	f.String("since", "", "only creator posts from this date on (YYYY-MM-DD)")
+	f.String("until", "", "only creator posts up to and including this date (YYYY-MM-DD)")
+	f.StringSlice("type", nil, "only these kinds of file: video, image, other (comma-separated)")
+	f.String("state", "", "the state file that remembers what was fetched (default in your data folder)")
+	f.Bool("no-state", false, "neither read nor write the state")
 	f.Bool("dry-run", false, "list files and where they would go, without downloading")
 	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
 	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Pawchive, Redgifs)")
@@ -190,6 +202,18 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		}
 	}
 
+	sel, err := selection(cmd)
+	if err != nil {
+		return exitFailure, usageError{err}
+	}
+	newOnly, _ := flags.GetBool("new")
+	full, _ := flags.GetBool("full")
+	st, err := openState(cmd, cfg, dryRun)
+	if err != nil {
+		return exitFailure, err
+	}
+	defer func() { _ = st.Close() }()
+
 	maxConns, _ := flags.GetInt("max-connections")
 	if maxConns <= 0 {
 		maxConns = cfg.MaxConnections
@@ -212,7 +236,12 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		MaxConnections: maxConns,
 		DryRun:         dryRun,
 		Filter:         filter,
+		Select:         sel,
 		Events:         disp,
+		State:          st,
+		New:            newOnly,
+		Full:           full,
+		Filters:        filterKey(cmd),
 	}
 	*ran = true
 	disp.start(len(links))
@@ -220,6 +249,89 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 	disp.finish(results)
 
 	return exitCode(results), runError(results)
+}
+
+// openState opens the state the flags ask for; nil with --no-state.
+func openState(cmd *cobra.Command, cfg *config.Config, dryRun bool) (*state.DB, error) {
+	flags := cmd.Flags()
+	newOnly, _ := flags.GetBool("new")
+	full, _ := flags.GetBool("full")
+	noState, _ := flags.GetBool("no-state")
+	switch {
+	case full && !newOnly:
+		return nil, usageError{errors.New("--full only changes --new")}
+	case newOnly && noState:
+		return nil, usageError{errors.New("--new needs the state; drop --no-state")}
+	case noState:
+		return nil, nil
+	}
+	path := cfg.State
+	if v, _ := flags.GetString("state"); v != "" {
+		path = v
+	}
+	if path == "" {
+		path = config.DefaultStatePath()
+	}
+	path = config.ExpandPath(path)
+	open := state.Open
+	if dryRun {
+		open = state.OpenReadOnly
+	}
+	st, err := open(path)
+	if err != nil {
+		return nil, configError{err}
+	}
+	return st, nil
+}
+
+func selection(cmd *cobra.Command) (run.Select, error) {
+	var sel run.Select
+	flags := cmd.Flags()
+	parse := func(name string) (time.Time, error) {
+		v, _ := flags.GetString(name)
+		if v == "" {
+			return time.Time{}, nil
+		}
+		t, err := time.Parse("2006-01-02", v)
+		if err != nil {
+			return t, fmt.Errorf("--%s wants a date like 2025-03-05, not %q", name, v)
+		}
+		return t, nil
+	}
+	var err error
+	if sel.Since, err = parse("since"); err != nil {
+		return sel, err
+	}
+	if sel.Until, err = parse("until"); err != nil {
+		return sel, err
+	}
+	if !sel.Until.IsZero() {
+		sel.Until = sel.Until.AddDate(0, 0, 1)
+	}
+	types, _ := flags.GetStringSlice("type")
+	for _, t := range types {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t != "video" && t != "image" && t != "other" {
+			return sel, fmt.Errorf("--type takes video, image or other, not %q", t)
+		}
+		if sel.Types == nil {
+			sel.Types = map[string]bool{}
+		}
+		sel.Types[t] = true
+	}
+	return sel, nil
+}
+
+// filterKey names every option that changes which files a run fetches.
+func filterKey(cmd *cobra.Command) string {
+	var parts []string
+	for _, name := range []string{"since", "until", "type", "missing", "maybe", "performer", "thumbnails", "kemono-thumbnails"} {
+		if f := cmd.Flags().Lookup(name); f != nil && f.Changed {
+			parts = append(parts, name+"="+f.Value.String())
+		}
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, " ")
 }
 
 func applyFlags(cmd *cobra.Command, cfg *config.Config) error {

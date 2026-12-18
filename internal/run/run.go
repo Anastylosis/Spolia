@@ -13,6 +13,7 @@ import (
 
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/input"
+	"github.com/Anastylosis/Spolia/internal/state"
 	"github.com/Anastylosis/Spolia/site"
 )
 
@@ -40,6 +41,8 @@ type LinkResult struct {
 
 	Files      int // files this link was asked to fetch, after the skips below
 	Duplicates int // already handled by an earlier link of this run
+	Before     int // fetched by an earlier run (New)
+	Excluded   int // left out by Select
 	Owned      int // in the library already (Filter)
 	Maybe      []Judged
 
@@ -47,6 +50,18 @@ type LinkResult struct {
 
 	Paths   []string // where Files go, in Album order; set on dry runs
 	Elapsed time.Duration
+
+	// StateErr is the first error writing the state; downloads still count.
+	StateErr error
+	stateMu  sync.Mutex
+}
+
+func (r *LinkResult) setStateErr(err error) {
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	if r.StateErr == nil {
+		r.StateErr = err
+	}
 }
 
 // Events lets the caller follow a run. Calls for different sites can arrive
@@ -62,9 +77,10 @@ type Events interface {
 type Filter func(ctx context.Context, siteName string, album *site.Album) (FilterResult, error)
 
 type FilterResult struct {
-	Album *site.Album // what is left to fetch
-	Owned int
-	Maybe []Judged // possibly owned; fetched only if still in Album
+	Album      *site.Album // what is left to fetch
+	OwnedFiles []site.File
+	Owned      int
+	Maybe      []Judged // possibly owned; fetched only if still in Album
 }
 
 // Judged is a file that resembles a library entry.
@@ -75,13 +91,25 @@ type Judged struct {
 }
 
 type Runner struct {
-	// Engine is copied for each link; Progress and Gate are set per run.
+	// Engine is copied for each link; Progress, Gate and OnDone are set per run.
 	Engine         engine.Engine
 	MaxConnections int
 	Filter         Filter
+	Select         Select
 	DryRun         bool
 	Events         Events
 	Match          func(url string) site.Site
+
+	// State, when set, records every file that ends complete.
+	State *state.DB
+	// New skips files State has from earlier runs, and lets creator links
+	// stop paging at posts fetched before.
+	New bool
+	// Full walks every listing even when stopping early would be safe.
+	Full bool
+	// Filters names the options that change which files a run fetches, so a
+	// link stops early only after a clean run with the same ones.
+	Filters string
 }
 
 // Run processes links and returns one result per link, in input order.
@@ -156,7 +184,13 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		r.done(res)
 	}
 
-	album, err := s.Resolve(ctx, res.Link.URL, res.Link.Options)
+	opts := res.Link.Options
+	if r.New && !r.Full && r.State.CleanSince(res.Site, res.Link.URL, r.Filters) {
+		siteName := res.Site
+		link := res.Link.URL
+		opts.Seen = func(postID string) bool { return r.State.PostSeen(siteName, link, postID) }
+	}
+	album, err := s.Resolve(ctx, res.Link.URL, opts)
 	if err != nil {
 		res.Status, res.Err = failure(ctx, err), err
 		done()
@@ -167,12 +201,18 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 	}
 	res.Album = album
 
+	listed := postIDs(album)
 	files := album.Files[:0:0]
 	for _, f := range album.Files {
-		if seen.add(res.Site, f.ID) {
-			files = append(files, f)
-		} else {
+		switch {
+		case !r.Select.Keep(f):
+			res.Excluded++
+		case r.New && r.State.Fetched(res.Site, f.ID):
+			res.Before++
+		case !seen.add(res.Site, f.ID):
 			res.Duplicates++
+		default:
+			files = append(files, f)
 		}
 	}
 	album.Files = files
@@ -185,6 +225,11 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 			return
 		}
 		album, res.Owned, res.Maybe = fr.Album, fr.Owned, fr.Maybe
+		if !r.DryRun {
+			for _, f := range fr.OwnedFiles {
+				r.record(res, album, f, "", state.Owned)
+			}
+		}
 	}
 	res.Files = len(album.Files)
 
@@ -201,13 +246,24 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		return
 	}
 	r.resolved(res)
+	if err := r.State.Begin(res.Site, res.Link.URL, r.Filters); err != nil {
+		res.setStateErr(err)
+	}
 	if len(album.Files) == 0 {
 		res.Status = Done
+		r.finish(res, listed)
 		done()
 		return
 	}
 
 	e.Gate = gate
+	e.OnDone = func(f site.File, path string, present bool) {
+		status := state.Downloaded
+		if present {
+			status = state.Present
+		}
+		r.record(res, album, f, path, status)
+	}
 	if r.Events != nil {
 		e.Progress = r.Events.Progress(res)
 	}
@@ -221,8 +277,33 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		res.Status, res.Err = Failed, err
 	default:
 		res.Status = Done
+		r.finish(res, listed)
 	}
 	done()
+}
+
+func (r *Runner) record(res *LinkResult, album *site.Album, f site.File, path, status string) {
+	if err := r.State.Record(res.Link.URL, res.Site, album, f, path, status); err != nil {
+		res.setStateErr(err)
+	}
+}
+
+func (r *Runner) finish(res *LinkResult, posts []string) {
+	if err := r.State.Finish(res.Site, res.Link.URL, posts); err != nil {
+		res.setStateErr(err)
+	}
+}
+
+func postIDs(album *site.Album) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, f := range album.Files {
+		if f.Post != nil && f.Post.ID != "" && !seen[f.Post.ID] {
+			seen[f.Post.ID] = true
+			ids = append(ids, f.Post.ID)
+		}
+	}
+	return ids
 }
 
 func failure(ctx context.Context, err error) Status {

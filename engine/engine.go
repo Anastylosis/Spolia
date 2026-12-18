@@ -38,6 +38,9 @@ type Engine struct {
 	Records bool
 	// Gate, when set, caps transfers across every engine sharing it.
 	Gate *semaphore.Weighted
+	// OnDone, when set, is called for every file that ends complete,
+	// possibly from several goroutines at once.
+	OnDone func(file site.File, path string, present bool)
 }
 
 // Result counts what Run did with an album's files.
@@ -158,6 +161,9 @@ func (e *Engine) Run(ctx context.Context, s site.Site, album *site.Album) (Resul
 				res.Present++
 			default:
 				res.Downloaded++
+			}
+			if err == nil && e.OnDone != nil {
+				e.OnDone(file, dest, present)
 			}
 			return nil
 		})

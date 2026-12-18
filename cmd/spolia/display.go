@@ -57,6 +57,12 @@ func (d *display) LinkResolved(r *run.LinkResult) {
 	if r.Duplicates > 0 {
 		notes = append(notes, fmt.Sprintf("%d already in an earlier link", r.Duplicates))
 	}
+	if r.Before > 0 {
+		notes = append(notes, fmt.Sprintf("%d fetched before", r.Before))
+	}
+	if r.Excluded > 0 {
+		notes = append(notes, fmt.Sprintf("%d outside --since/--until/--type", r.Excluded))
+	}
 	if r.Owned > 0 {
 		notes = append(notes, fmt.Sprintf("%d in your library", r.Owned))
 	}
@@ -114,6 +120,9 @@ func (d *display) LinkDone(r *run.LinkResult) {
 	}
 	for _, f := range r.Failures {
 		_, _ = fmt.Fprintf(&b, "\n    %s: %s", f.File.Name, humanError(f.Err))
+	}
+	if r.StateErr != nil {
+		_, _ = fmt.Fprintf(&b, "\n    state not updated: %v", r.StateErr)
 	}
 	for _, f := range r.RecordFailures {
 		_, _ = fmt.Fprintf(&b, "\n    no source record for %s: %v", f.File.Name, f.Err)

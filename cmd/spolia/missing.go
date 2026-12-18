@@ -93,6 +93,7 @@ func missingFilter(ctx context.Context, src string, lc config.LibraryConfig, per
 			switch m.Verdict {
 			case library.Have:
 				fr.Owned++
+				fr.OwnedFiles = append(fr.OwnedFiles, f)
 			case library.Maybe:
 				fr.Maybe = append(fr.Maybe, run.Judged{File: f, Like: m.Entry.Name(), How: m.How})
 				if fetchMaybe {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -12,19 +13,25 @@ import (
 
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/input"
+	"github.com/Anastylosis/Spolia/internal/state"
 	"github.com/Anastylosis/Spolia/site"
 )
 
 type fakeSite struct {
-	name   string
-	server string
-	albums map[string][]string // URL -> file IDs
+	name    string
+	server  string
+	albums  map[string][]string // URL -> file IDs
+	mu      sync.Mutex
+	gotSeen bool
 }
 
 func (f *fakeSite) Name() string        { return f.name }
 func (f *fakeSite) Match(u string) bool { return strings.Contains(u, f.name) }
 func (f *fakeSite) Limits() site.Limits { return site.Limits{Concurrency: 2} }
-func (f *fakeSite) Resolve(_ context.Context, u string, _ site.Options) (*site.Album, error) {
+func (f *fakeSite) Resolve(_ context.Context, u string, opts site.Options) (*site.Album, error) {
+	f.mu.Lock()
+	f.gotSeen = opts.Seen != nil
+	f.mu.Unlock()
 	ids, ok := f.albums[u]
 	if !ok {
 		return nil, site.ErrNotFound
@@ -149,6 +156,79 @@ func TestRunCancelledSkipsRest(t *testing.T) {
 	for _, l := range res {
 		if l.Status != Skipped {
 			t.Errorf("%s: status %s, want skipped", l.Link.URL, l.Status)
+		}
+	}
+}
+
+func TestRunNew(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/bad" {
+			http.Error(w, "gone", http.StatusGone)
+			return
+		}
+		_, _ = w.Write([]byte(strings.TrimPrefix(r.URL.Path, "/")))
+	}))
+	defer ts.Close()
+	s := &fakeSite{name: "alpha", server: ts.URL, albums: map[string][]string{
+		"https://alpha/1": {"a1", "a2"},
+		"https://alpha/2": {"b1", "bad"},
+	}}
+	st, err := state.Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+
+	run := func(out string, links ...string) []*LinkResult {
+		r := &Runner{
+			Engine: engine.Engine{OutputDir: out, Retry: engine.RetryPolicy{BaseDelay: time.Millisecond}},
+			Match:  func(string) site.Site { return s },
+			State:  st,
+			New:    true,
+		}
+		var ls []input.Link
+		for _, l := range links {
+			ls = append(ls, input.Link{URL: l})
+		}
+		return r.Run(context.Background(), ls)
+	}
+
+	first := run(t.TempDir(), "https://alpha/1", "https://alpha/2")
+	if first[0].Downloaded != 2 || first[1].Status != Partial || s.gotSeen {
+		t.Fatalf("first run: %+v / %+v, seen offered %v", first[0].Result, first[1].Result, s.gotSeen)
+	}
+
+	// A fresh output directory: the files are gone from disk, but --new
+	// still knows them.
+	second := run(t.TempDir(), "https://alpha/1")
+	if second[0].Before != 2 || second[0].Downloaded != 0 || !s.gotSeen {
+		t.Errorf("clean link: before %d, downloaded %d, seen offered %v", second[0].Before, second[0].Downloaded, s.gotSeen)
+	}
+	third := run(t.TempDir(), "https://alpha/2")
+	if third[0].Before != 1 || s.gotSeen {
+		t.Errorf("link that failed last time: before %d, seen offered %v (want 1, false)", third[0].Before, s.gotSeen)
+	}
+}
+
+func TestSelect(t *testing.T) {
+	day := func(d int) *site.Post { return &site.Post{Date: time.Date(2025, 1, d, 12, 0, 0, 0, time.UTC)} }
+	sel := Select{
+		Since: time.Date(2025, 1, 5, 0, 0, 0, 0, time.UTC),
+		Until: time.Date(2025, 1, 10, 0, 0, 0, 0, time.UTC),
+		Types: map[string]bool{"video": true},
+	}
+	for _, tt := range []struct {
+		f    site.File
+		want bool
+	}{
+		{site.File{Name: "a.mp4", Post: day(5)}, true},
+		{site.File{Name: "a.mp4", Post: day(4)}, false},
+		{site.File{Name: "a.mp4", Post: day(10)}, false},
+		{site.File{Name: "a.jpg", Post: day(6)}, false},
+		{site.File{Name: "a.MKV"}, true},
+	} {
+		if got := sel.Keep(tt.f); got != tt.want {
+			t.Errorf("Keep(%s, %v) = %v, want %v", tt.f.Name, tt.f.Post, got, tt.want)
 		}
 	}
 }

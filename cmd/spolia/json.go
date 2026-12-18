@@ -43,6 +43,9 @@ type linkJSON struct {
 	Present    int         `json:"present"`
 	Failed     int         `json:"failed"`
 	Duplicates int         `json:"duplicates"`
+	Before     int         `json:"before"`
+	Excluded   int         `json:"excluded"`
+	StateError string      `json:"stateError,omitempty"`
 	Owned      int         `json:"owned"`
 	Maybe      []maybeJSON `json:"maybe,omitempty"`
 	Bytes      int64       `json:"bytes"`
@@ -99,7 +102,7 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 	out := linkJSON{
 		URL: r.Link.URL, Site: r.Site, Status: r.Status,
 		Files: r.Files, Downloaded: r.Downloaded, Present: r.Present, Failed: r.Failed,
-		Duplicates: r.Duplicates, Owned: r.Owned, Bytes: r.Bytes,
+		Duplicates: r.Duplicates, Before: r.Before, Excluded: r.Excluded, Owned: r.Owned, Bytes: r.Bytes,
 		Elapsed: r.Elapsed.Seconds(),
 	}
 	if r.Album != nil {
@@ -108,6 +111,9 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 			f := r.Album.Files[i]
 			out.Planned = append(out.Planned, fileJSON{Name: f.Name, URL: f.URL, Path: j.rel(p), Size: max(f.Size, 0)})
 		}
+	}
+	if r.StateErr != nil {
+		out.StateError = r.StateErr.Error()
 	}
 	for _, f := range r.RecordFailures {
 		out.NoRecord = append(out.NoRecord, fileJSON{Name: f.File.Name, Path: j.rel(f.Path), Error: f.Err.Error()})

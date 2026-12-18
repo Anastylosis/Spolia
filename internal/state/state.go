@@ -1,0 +1,196 @@
+// Package state remembers what Spolia has fetched, across runs, so --new can
+// skip it even after the files have moved, and creator links can stop paging
+// once they reach posts fetched before. docs/state.md describes it.
+package state
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite" // registers the "sqlite" driver
+
+	"github.com/Anastylosis/Spolia/site"
+)
+
+const schemaVersion = 1
+
+const schema = `
+CREATE TABLE IF NOT EXISTS fetched (
+	site     TEXT NOT NULL,
+	file_id  TEXT NOT NULL,
+	link     TEXT NOT NULL,
+	album_id TEXT NOT NULL,
+	post_id  TEXT NOT NULL,
+	path     TEXT NOT NULL,
+	size     INTEGER NOT NULL,
+	status   TEXT NOT NULL,
+	at       TEXT NOT NULL,
+	PRIMARY KEY (site, file_id)
+);
+CREATE INDEX IF NOT EXISTS fetched_post ON fetched (site, post_id);
+CREATE TABLE IF NOT EXISTS posts (
+	site    TEXT NOT NULL,
+	url     TEXT NOT NULL,
+	post_id TEXT NOT NULL,
+	PRIMARY KEY (site, url, post_id)
+);
+CREATE TABLE IF NOT EXISTS links (
+	site      TEXT NOT NULL,
+	url       TEXT NOT NULL,
+	filters   TEXT NOT NULL,
+	in_flight INTEGER NOT NULL,
+	last_done TEXT NOT NULL,
+	PRIMARY KEY (site, url)
+);
+`
+
+// Statuses for a fetched file.
+const (
+	Downloaded = "downloaded"
+	Present    = "present" // already complete on disk
+	Owned      = "owned"   // --missing found it in the library
+)
+
+type DB struct {
+	db       *sql.DB
+	readOnly bool
+}
+
+var uriEscaper = strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
+
+// Open opens or creates the state file.
+func Open(path string) (*DB, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", "file:"+uriEscaper.Replace(path)+"?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("state %s: %w", path, err)
+	}
+	if v > schemaVersion {
+		_ = db.Close()
+		return nil, fmt.Errorf("state %s was written by a newer Spolia (schema %d)", path, v)
+	}
+	if _, err := db.Exec(schema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("state %s: %w", path, err)
+	}
+	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &DB{db: db}, nil
+}
+
+// OpenReadOnly opens the state for a dry run. A missing file is an empty
+// state, and nothing is created or written.
+func OpenReadOnly(path string) (*DB, error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return &DB{readOnly: true}, nil
+	}
+	db, err := sql.Open("sqlite", "file:"+uriEscaper.Replace(path)+"?mode=ro&_pragma=busy_timeout(10000)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	return &DB{db: db, readOnly: true}, nil
+}
+
+func (d *DB) Close() error {
+	if d == nil || d.db == nil {
+		return nil
+	}
+	return d.db.Close()
+}
+
+// Fetched reports whether a file was fetched (or found owned) before.
+func (d *DB) Fetched(siteName, fileID string) bool {
+	return d.exists(`SELECT 1 FROM fetched WHERE site = ? AND file_id = ?`, siteName, fileID)
+}
+
+// PostSeen reports whether a finished run of the link listed the post. With
+// the same filters, everything such a run wanted from the post was fetched.
+func (d *DB) PostSeen(siteName, url, postID string) bool {
+	if postID == "" {
+		return false
+	}
+	return d.exists(`SELECT 1 FROM posts WHERE site = ? AND url = ? AND post_id = ?`, siteName, url, postID)
+}
+
+func (d *DB) exists(q string, args ...any) bool {
+	if d == nil || d.db == nil {
+		return false
+	}
+	var one int
+	return d.db.QueryRow(q, args...).Scan(&one) == nil
+}
+
+// Record notes one file as fetched.
+func (d *DB) Record(link string, siteName string, album *site.Album, f site.File, path, status string) error {
+	if d == nil || d.db == nil || d.readOnly {
+		return nil
+	}
+	postID := ""
+	if f.Post != nil {
+		postID = f.Post.ID
+	}
+	_, err := d.db.Exec(`INSERT INTO fetched (site, file_id, link, album_id, post_id, path, size, status, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (site, file_id) DO UPDATE SET link = excluded.link, album_id = excluded.album_id,
+			post_id = excluded.post_id, path = excluded.path, size = excluded.size,
+			status = excluded.status, at = excluded.at`,
+		siteName, f.ID, link, album.ID, postID, path, max(f.Size, 0), status, now())
+	return err
+}
+
+// CleanSince reports whether the link's last run finished with every file
+// fetched and the same filters, which is what makes stopping early safe.
+func (d *DB) CleanSince(siteName, url, filters string) bool {
+	return d.exists(`SELECT 1 FROM links WHERE site = ? AND url = ? AND filters = ? AND in_flight = 0 AND last_done != ''`, siteName, url, filters)
+}
+
+// Begin marks a link as running. Until Finish, its next run walks the whole
+// listing.
+func (d *DB) Begin(siteName, url, filters string) error {
+	if d == nil || d.db == nil || d.readOnly {
+		return nil
+	}
+	_, err := d.db.Exec(`INSERT INTO links (site, url, filters, in_flight, last_done) VALUES (?, ?, ?, 1, '')
+		ON CONFLICT (site, url) DO UPDATE SET filters = excluded.filters, in_flight = 1`, siteName, url, filters)
+	return err
+}
+
+// Finish marks a link's run as complete, with the posts it listed.
+func (d *DB) Finish(siteName, url string, postIDs []string) error {
+	if d == nil || d.db == nil || d.readOnly {
+		return nil
+	}
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, id := range postIDs {
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO posts (site, url, post_id) VALUES (?, ?, ?)`, siteName, url, id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE links SET in_flight = 0, last_done = ? WHERE site = ? AND url = ?`, now(), siteName, url); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func now() string { return time.Now().UTC().Format(time.RFC3339) }
