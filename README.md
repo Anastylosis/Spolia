@@ -29,7 +29,13 @@ See [docs/sites.md](docs/sites.md) for per-site behavior, limits, and authentica
 
 ## Install
 
-Pick one install route. Pre-built release binaries are simplest, packages are best for system installs, Docker is useful for isolated runs, and source builds are best for development.
+Pick one install route. Homebrew and the Linux packages are the easiest to keep up to date, pre-built release binaries need nothing installed, Docker is useful for isolated runs, and source builds are best for development.
+
+### Homebrew (macOS and Linux)
+
+```bash
+brew install anastylosis/tap/spolia
+```
 
 ### Option 1: pre-built binary
 

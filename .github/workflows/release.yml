@@ -29,6 +29,10 @@ jobs:
       aur-pkgname: spolia
       aur-commit-username: Wasylq
       aur-commit-email: wasylq@protonmail.com
+      # Needs HOMEBREW_TAP_SSH_KEY, a write deploy key on the tap held as an
+      # org secret; infra/actions.tf lists the repos that may use it.
+      homebrew: true
+      homebrew-tap: Anastylosis/homebrew-tap
       environment-name: manual-smoke-gate
       environment-url: https://github.com/Anastylosis/Spolia/blob/master/CONTRIBUTING.md#approver-checklist
       # The category must already exist; renaming it on GitHub without changing
@@ -48,7 +52,13 @@ jobs:
         passed. I reviewed the release notes.
       docker-image: ghcr.io/anastylosis/spolia
       install-instructions: |
-        Download the binary for your platform, extract, and place it on your PATH:
+        ### Homebrew (macOS and Linux)
+
+        ```sh
+        brew install anastylosis/tap/spolia
+        ```
+
+        Or download the binary for your platform, extract, and place it on your PATH:
 
         ```sh
         # Linux (amd64)

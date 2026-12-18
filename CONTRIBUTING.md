@@ -131,6 +131,7 @@ Then go to the **Actions → Release** run on GitHub, open the pending `release`
 | `.deb` package | linux/amd64, linux/arm64 |
 | `.rpm` package | linux/amd64, linux/arm64 |
 | AUR `spolia` package | auto-published after release |
+| Homebrew formula `anastylosis/tap/spolia` | rendered from `packaging/homebrew/spolia.rb` into the tap after release |
 | Docker image (`ghcr.io/anastylosis/spolia`) | linux/amd64, linux/arm64 |
 
 The `.deb`/`.rpm` packages are built by [nfpm](https://nfpm.goreleaser.com/) from `nfpm.yaml`. The AUR package is built from `packaging/aur/PKGBUILD`, with `pkgver` stamped from the tag before publishing.
