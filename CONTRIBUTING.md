@@ -27,13 +27,59 @@ Do not make unit tests depend on the network. Use `httptest` and fixtures for no
 
 ## Adding a Site Handler
 
-1. Create `site/<name>/<name>.go`.
-2. Implement `site.Site`.
-3. Register the handler with `func init() { site.Register(&YourSite{}) }`.
-4. Add a blank import in `cmd/spolia/main.go`.
-5. Add unit tests using `httptest`.
-6. Add an integration test behind `//go:build integration` when a stable public sample exists.
-7. Document site-specific credentials, limits, or flags in `README.md`.
+A handler is one package under `site/<name>/`. It turns a link into an album
+of files and each file into a download request; the engine, the layout, the
+records, `--missing` and the CLI do everything else. Most of a handler is
+parsing the site.
+
+There are two kinds, each with a template to copy:
+
+| Kind | For | Template |
+|---|---|---|
+| File host | Albums, folders and single files (Bunkr, Gofile, Pixeldrain) | `site/template/host` |
+| Creator page | A creator's posts and the files in them (Kemono, Instagram) | `site/template/creator` |
+
+Studios with members' areas are a third kind, planned; their handlers will log
+in with credentials the user supplies.
+
+### Steps
+
+1. Copy the template: `cp -r site/template/host site/<name>`. Rename the
+   package, the type, `Name()` (lowercase, it becomes the `{site}` folder) and
+   the error prefixes.
+2. Uncomment the registration, `func init() { site.Register(&<Type>{}) }`,
+   and add the package to `site/all/all.go`. `site/all`'s test fails until
+   you do.
+3. Write `Match`, `Resolve` and `DownloadRequest` against the real site. Use
+   `site/kit` for requests: it sends the site's headers, turns 404, 401, 403
+   and 429 into the typed errors below, and decodes JSON and HTML.
+4. Save a few real pages or API answers in `site/<name>/testdata/`, with
+   anything personal removed, and serve them with `sitetest.Serve`. Point the
+   handler at that server through its `BaseURL` and `HTTPClient` fields.
+5. In the test of `Resolve`, call `sitetest.Contract(t, handler, album)`. It
+   checks the rules below that a computer can check, and that every file gets
+   a download request. When the download requests need endpoints your
+   fixtures do not serve, call `sitetest.Album` instead.
+6. Test `Match` with `sitetest.Matches`, and the error paths (missing album,
+   password required).
+7. Add an integration test behind `//go:build integration` when a stable
+   public sample exists.
+8. Add the site to [docs/sites.md](docs/sites.md) and to the table in the
+   README.
+
+### What Resolve returns
+
+| Field | Rule |
+|---|---|
+| `Album.Name` | The album, folder or creator name. It becomes a folder. |
+| `Album.Kind` | `site.KindHost` or `site.KindCreator`; it picks the layout. |
+| `File.ID` | Stable on the site and unique in the album. Never a signed link. |
+| `File.Name` | The site's filename. Creator handlers start it with the post date (`2006-01-02 - title - post ID - 01 - name`), as the template does. |
+| `File.Size` | Exact bytes, or `-1` when unknown. Never 0. |
+| `File.URL` | The file's public page, or its post's. Never a download link. |
+| `File.Folder` | `/`-separated path inside the album, for hosts with nested folders. |
+| `File.Post` | Creator handlers: the post's ID, title, page, text and date. |
+| `File.Ref` | Anything `DownloadRequest` needs, such as a link from the listing. Never shown or written to disk. |
 
 The handler should return typed errors from `site/site.go` whenever possible:
 

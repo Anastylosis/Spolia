@@ -5,25 +5,29 @@ This document describes Spolia internals for contributors. For user-facing comma
 ## Overview
 
 ```text
-cmd/spolia/main.go
+cmd/spolia/             CLI: flags, config, link input, display, JSON lines, --missing
   |
-  |-- loads config
-  |-- matches URL with site.Match()
-  |-- applies site-specific config
-  |-- calls Site.Resolve()
-  |-- passes Album to engine.Engine.Download()
+internal/run/           one queue per site, sites in parallel, shared connection cap,
+  |                     file dedupe across links, the --missing filter hook
+  |-- site.Match()      picks the handler for each link
+  |-- Site.Resolve()    link -> Album
+  |-- engine.Run()      Album -> files on disk
 
 site/
-  |
+  |-- site.go           Site interface, Album, File, Post, typed errors
   |-- registry.go       global site registry
-  |-- site.go           Site interface and typed errors
-  |-- <name>/           site-specific resolver/downloader
+  |-- all/              imports every handler
+  |-- kit/              shared HTTP helpers for handlers
+  |-- sitetest/         fixture server and contract checks for handler tests
+  |-- template/         host and creator templates to copy
+  |-- <name>/           one handler per site
 
-engine/
-  |
-  |-- engine.go         album orchestration, concurrency, post-links
-  |-- download.go       HTTP download, resume, progress callbacks
-  |-- retry.go          retry policy
+engine/                 concurrency, rate limits, retries, resume, records
+layout/                 file -> path under the output directory
+record/                 the .spolia.json source record
+internal/input/         link files and per-link options
+internal/library/       Stash, Cove and folder readers, and the matcher behind --missing
+internal/config/        config file, environment, MSD fallbacks
 ```
 
 ## Site Registry
@@ -34,7 +38,8 @@ Site handlers register themselves at package init time:
 func init() { site.Register(&Gofile{}) }
 ```
 
-The CLI blank-imports site packages so their `init` functions run. At runtime:
+`site/all` imports every handler package so their `init` functions run; the CLI
+and other programs import `site/all`. At runtime:
 
 ```go
 s := site.Match(rawURL)
@@ -96,14 +101,26 @@ Each `File` carries:
 
 The engine is site-agnostic:
 
-1. Creates the output directory.
+1. Works out every file's path with `layout`, making names unique in the album.
 2. Writes `post-links.txt` when `Album.PostLinks` is populated.
-3. Applies concurrency and download delay defaults.
-4. Starts one worker per file, limited by concurrency.
-5. Calls `site.DownloadRequest`.
+3. Applies concurrency and download delay defaults from `Limits()`.
+4. Starts one worker per file, limited by concurrency and, when set, by the
+   `Gate` the run shares across every site.
+5. Calls `site.DownloadRequest` just before each download.
 6. Downloads to `.part`, resumes when possible, then renames to the final path.
+7. Writes the file's source record (`record`), unless records are off.
 
-The engine does not parse site HTML/API responses and does not know about site credentials.
+`Run` returns a `Result` with counts and failures; `Download` is the same
+returning only an error. The engine does not parse site HTML/API responses and
+does not know about site credentials.
+
+## A Run
+
+`internal/run` takes the links of one invocation. It groups them by handler;
+each handler's links run one after another, paced by its `ResolveDelay`, and
+different handlers run at the same time. Before downloading a link it drops
+files an earlier link of the run already had (same handler and `File.ID`) and,
+with `--missing`, calls the filter that compares videos against the library.
 
 ## Config Flow
 
@@ -151,10 +168,5 @@ The CLI maps these to shorter user-facing messages.
 
 ## Adding a Site
 
-1. Create `site/<name>/<name>.go`.
-2. Implement `site.Site`.
-3. Register with `func init() { site.Register(&YourSite{}) }`.
-4. Add a blank import in `cmd/spolia/main.go`.
-5. Add unit tests with local HTTP fixtures.
-6. Add integration tests behind `//go:build integration` if a stable public sample exists.
-7. Update [sites.md](sites.md), [usage.md](usage.md), and the README if user-facing behavior changes.
+See [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-site-handler): copy a template
+from `site/template/`, register it in `site/all`, and test it with `sitetest`.

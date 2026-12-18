@@ -13,6 +13,7 @@ import (
 	"github.com/PuerkitoBio/goquery"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/kit"
 )
 
 const (
@@ -211,39 +212,13 @@ func (c *CoomerFans) parsePostPage(ctx context.Context, pageURL string, ref post
 }
 
 func (c *CoomerFans) getHTML(ctx context.Context, pageURL string) (*goquery.Document, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
-	if err != nil {
-		return nil, err
+	kc := &kit.Client{
+		Site:                 "coomerfans",
+		HTTP:                 c.httpClient(),
+		Header:               http.Header{"User-Agent": {userAgent}, "Referer": {c.baseURL() + "/"}},
+		ForbiddenIsRateLimit: true,
 	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "text/html,application/xhtml+xml")
-	req.Header.Set("Referer", c.baseURL()+"/")
-
-	resp, err := c.httpClient().Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		return nil, fmt.Errorf("coomerfans: %w: %s", site.ErrNotFound, pageURL)
-	case http.StatusTooManyRequests:
-		return nil, fmt.Errorf("coomerfans: %w", site.ErrRateLimited)
-	case http.StatusForbidden:
-		return nil, fmt.Errorf("coomerfans: %w: forbidden", site.ErrRateLimited)
-	default:
-		if resp.StatusCode >= 400 {
-			return nil, fmt.Errorf("coomerfans: unexpected status %d for %s", resp.StatusCode, pageURL)
-		}
-	}
-
-	doc, err := goquery.NewDocumentFromReader(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("coomerfans: parse HTML: %w", err)
-	}
-	return doc, nil
+	return kc.HTML(ctx, pageURL)
 }
 
 func extractMedia(doc *goquery.Document) []mediaFile {

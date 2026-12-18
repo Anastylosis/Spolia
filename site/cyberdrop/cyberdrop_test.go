@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
 func TestMatch(t *testing.T) {
@@ -61,6 +62,7 @@ func TestResolve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
+	sitetest.Album(t, c, album)
 
 	if album.ID != "B00W6EWypNyi7" {
 		t.Errorf("album ID = %q", album.ID)

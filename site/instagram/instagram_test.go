@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
 func TestMatch(t *testing.T) {
@@ -123,6 +124,7 @@ func TestResolve_ProfileWithPagination(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
+	sitetest.Contract(t, i, album)
 	if !sawProfile || !sawTimeline {
 		t.Fatalf("expected profile and timeline endpoints to be called")
 	}

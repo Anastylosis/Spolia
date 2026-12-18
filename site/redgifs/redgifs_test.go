@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
 func TestMatch(t *testing.T) {
@@ -107,6 +108,7 @@ func TestResolve_UserWithPagination(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
+	sitetest.Contract(t, r, album)
 
 	if tokenRequests != 1 {
 		t.Errorf("token requests = %d, want 1", tokenRequests)

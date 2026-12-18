@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
 func TestMatch(t *testing.T) {
@@ -102,6 +103,7 @@ func TestResolve_Folder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
+	sitetest.Contract(t, g, album)
 
 	if album.Name != "My Album" {
 		t.Errorf("album Name = %q, want %q", album.Name, "My Album")

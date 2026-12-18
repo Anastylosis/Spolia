@@ -2,7 +2,6 @@ package kemono
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/kit"
 )
 
 const (
@@ -106,38 +106,14 @@ func (k *Kemono) fetchPosts(ctx context.Context, baseURL, service, creatorID str
 }
 
 func (k *Kemono) getJSON(ctx context.Context, baseURL, apiPath string, dest any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+apiPath, nil)
-	if err != nil {
-		return err
+	// The API answers JSON only to clients that ask for text/css.
+	c := &kit.Client{
+		Site:                 "kemono",
+		HTTP:                 k.httpClient(),
+		Header:               http.Header{"User-Agent": {userAgent}, "Accept": {"text/css"}, "Referer": {baseURL + "/"}},
+		ForbiddenIsRateLimit: true,
 	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "text/css")
-	req.Header.Set("Referer", baseURL+"/")
-
-	resp, err := k.httpClient().Do(req)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		return fmt.Errorf("kemono: %w: %s", site.ErrNotFound, apiPath)
-	case http.StatusTooManyRequests:
-		return fmt.Errorf("kemono: %w", site.ErrRateLimited)
-	case http.StatusForbidden:
-		return fmt.Errorf("kemono: %w: API forbidden", site.ErrRateLimited)
-	default:
-		if resp.StatusCode >= 400 {
-			return fmt.Errorf("kemono: unexpected status %d for %s", resp.StatusCode, apiPath)
-		}
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(dest); err != nil {
-		return fmt.Errorf("kemono: decode response: %w", err)
-	}
-	return nil
+	return c.JSON(ctx, http.MethodGet, baseURL+apiPath, nil, dest)
 }
 
 func postMeta(post postResponse, userURL *userURL) *site.Post {

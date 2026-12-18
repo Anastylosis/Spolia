@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
 func TestMatch(t *testing.T) {
@@ -124,6 +125,7 @@ func TestResolve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
+	sitetest.Contract(t, k, album)
 
 	if album.ID != "patreon-11111111" {
 		t.Errorf("album ID = %q, want patreon-11111111", album.ID)

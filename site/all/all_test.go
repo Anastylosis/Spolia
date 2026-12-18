@@ -9,7 +9,10 @@ import (
 )
 
 // Every handler directory under site/ must be registered here, or programs
-// importing this package silently lose a site.
+// importing this package silently lose a site. These directories hold no
+// handler.
+var notHandlers = map[string]bool{"all": true, "kit": true, "sitetest": true, "template": true}
+
 func TestRegistersEverySitePackage(t *testing.T) {
 	entries, err := os.ReadDir("..")
 	if err != nil {
@@ -17,7 +20,7 @@ func TestRegistersEverySitePackage(t *testing.T) {
 	}
 	var dirs []string
 	for _, e := range entries {
-		if e.IsDir() && e.Name() != "all" {
+		if e.IsDir() && !notHandlers[e.Name()] {
 			dirs = append(dirs, e.Name())
 		}
 	}

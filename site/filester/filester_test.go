@@ -12,6 +12,7 @@ import (
 	"github.com/PuerkitoBio/goquery"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
 func TestMatch(t *testing.T) {
@@ -72,6 +73,7 @@ func TestResolve_SinglePage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
+	sitetest.Album(t, f, album)
 
 	if album.Name != "Test Album" {
 		t.Errorf("album Name = %q, want %q", album.Name, "Test Album")
