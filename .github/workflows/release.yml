@@ -39,17 +39,17 @@ jobs:
       # it here fails the API call after the gate has been approved.
       discussion-category: Announcements
       pre-release-checklist: |
-        - [ ] `go test -tags=integration ./site/...` passed locally — **EVERY**
-              site handler, not just the one you changed. CI cannot run these:
-              they fetch live sites.
+        - [ ] `make smoke` ran locally with every sample in smoke.env and
+              nothing FAILED; each SKIP is for its printed reason. CI cannot
+              run these: they fetch live sites.
         - [ ] Any handler whose site changed markup this cycle re-checked by hand.
         - [ ] Release notes describe the user-visible changes.
 
         Long form: CONTRIBUTING.md → "Cutting a release".
       pre-release-notice: >-
-        I ran the FULL live-site integration suite locally before approving
-        (`go test -tags=integration ./site/...`, every handler) and every test
-        passed. I reviewed the release notes.
+        I ran the live-site integration suite locally before approving
+        (`make smoke`, every handler): nothing failed, and I know which
+        handlers were skipped and why. I reviewed the release notes.
       docker-image: ghcr.io/anastylosis/spolia
       install-instructions: |
         ### Homebrew (macOS and Linux)

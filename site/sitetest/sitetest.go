@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -154,4 +155,19 @@ func StableIDs(t testing.TB, resolve func() (*site.Album, error)) {
 			t.Errorf("file %d: ID %q, then %q", i, a.Files[i].ID, b.Files[i].ID)
 		}
 	}
+}
+
+// Sample returns the live sample link for a site's integration test: the
+// SPOLIA_SAMPLE_<SITE> variable, else fallback. With neither, the test skips,
+// since links on file hosts die and a dead one says nothing about the code.
+func Sample(t testing.TB, siteName, fallback string) string {
+	t.Helper()
+	name := "SPOLIA_SAMPLE_" + strings.ToUpper(siteName)
+	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+		return v
+	}
+	if fallback == "" {
+		t.Skipf("no live sample: set %s to a public link (see CONTRIBUTING.md)", name)
+	}
+	return fallback
 }

@@ -8,9 +8,8 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
-
-const testAlbumURL = "https://gofile.io/d/5cXXCq"
 
 func TestIntegration_Resolve(t *testing.T) {
 	if envAccountToken() == "" {
@@ -21,7 +20,7 @@ func TestIntegration_Resolve(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	album, err := g.Resolve(ctx, testAlbumURL, site.Options{})
+	album, err := g.Resolve(ctx, sitetest.Sample(t, "gofile", "https://gofile.io/d/5cXXCq"), site.Options{})
 	if err != nil {
 		if site.IsAuthRequired(err) {
 			t.Skipf("Gofile requires a valid account token for this content: %v", err)

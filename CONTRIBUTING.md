@@ -20,8 +20,17 @@ go test ./site/<name> ./engine
 Live integration tests use the `integration` build tag:
 
 ```bash
+make smoke
 make smoke-one SITE=<name>
 ```
+
+Links on file hosts die, so a live test reads its sample from
+`SPOLIA_SAMPLE_<SITE>` (for example `SPOLIA_SAMPLE_PIXELDRAIN`) and skips,
+saying so, when there is none. Keep your samples in `smoke.env` in the repo
+root, one `SPOLIA_SAMPLE_<SITE>=<link>` per line; it is git-ignored and
+`make smoke` loads it. Bunkr has a built-in sample. Kemono and Pawchive find a
+live creator through their own API. Instagram needs
+`SPOLIA_SAMPLE_INSTAGRAM_COOKIES`, a `cookies.txt` with an Instagram login.
 
 Do not make unit tests depend on the network. Use `httptest` and fixtures for normal tests.
 
@@ -154,7 +163,7 @@ The release also opens a linked GitHub Discussion in the **Announcements** categ
 
 Before ticking `manual-smoke-gate` and approving:
 
-- [ ] `go test -tags=integration ./site/...` (equivalently `make smoke`) passed locally against **every** handler with a live-site suite — currently bunkr, filester, gofile, instagram, kemono, pixeldrain, turbo. CI cannot run these: they fetch live sites and are excluded from CI (`ci.yml` only vets the `integration` build tag, it does not run it).
+- [ ] `make smoke` ran locally with every sample you have in `smoke.env`, and nothing FAILED. A SKIP is acceptable only for its printed reason (no sample, no Gofile token, no Instagram cookies, a file server unreachable from your network), and you know which handlers it leaves unchecked. CI cannot run these: they fetch live sites and are excluded from CI (`ci.yml` only vets the `integration` build tag, it does not run it).
 - [ ] Any handler whose site changed markup this cycle was re-checked by hand.
 - [ ] Release notes accurately describe the user-visible changes.
 

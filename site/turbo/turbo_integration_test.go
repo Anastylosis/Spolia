@@ -8,15 +8,14 @@ import (
 	"testing"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
-
-const testAlbumURL = "https://turbo.cr/a/_mLcPZ7SPCu"
 
 func TestIntegration_ResolveAndSign(t *testing.T) {
 	ctx := context.Background()
 	tr := &Turbo{}
 
-	album, err := tr.Resolve(ctx, testAlbumURL, site.Options{})
+	album, err := tr.Resolve(ctx, sitetest.Sample(t, "turbo", ""), site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

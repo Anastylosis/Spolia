@@ -34,8 +34,9 @@ test: ## Run unit tests with race detector (no integration tag).
 .PHONY: smoke
 smoke: ## Run integration smoke tests against live sites. Manual only — never in CI.
 	@echo "==> Integration smoke tests (live HTTP, not for CI)"
-	@echo "==> Tests with placeholder URLs will SKIP."
-	@$(GO) test -tags=integration -timeout=$(SMOKE_TIMEOUT) -v ./site/... 2>&1 | tee /tmp/spolia-smoke.log; \
+	@echo "==> Sites without a sample SKIP; put SPOLIA_SAMPLE_<SITE>=<link> lines in smoke.env."
+	@set -a; [ ! -f smoke.env ] || . ./smoke.env; set +a; \
+	$(GO) test -tags=integration -timeout=$(SMOKE_TIMEOUT) -v ./site/... 2>&1 | tee /tmp/spolia-smoke.log; \
 	rc=$${PIPESTATUS[0]}; \
 	echo ""; \
 	echo "========================================"; \
@@ -61,6 +62,7 @@ smoke: ## Run integration smoke tests against live sites. Manual only — never 
 .PHONY: smoke-one
 smoke-one: ## Run smoke for one site handler. Usage: make smoke-one SITE=pixeldrain
 	@if [ -z "$(SITE)" ]; then echo "usage: make smoke-one SITE=<name>"; exit 1; fi
+	@set -a; [ ! -f smoke.env ] || . ./smoke.env; set +a; \
 	$(GO) test -tags=integration -timeout=$(SMOKE_TIMEOUT) -v ./site/$(SITE)/...
 
 .PHONY: vet

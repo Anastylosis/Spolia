@@ -8,16 +8,15 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/sitetest"
 )
-
-const testAlbumURL = "https://pixeldrain.com/l/VVWU6TMC"
 
 func TestIntegration_Resolve(t *testing.T) {
 	p := &Pixeldrain{}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	album, err := p.Resolve(ctx, testAlbumURL, site.Options{})
+	album, err := p.Resolve(ctx, sitetest.Sample(t, "pixeldrain", ""), site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
