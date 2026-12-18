@@ -21,7 +21,8 @@ RUN CGO_ENABLED=0 go build \
     -o /spolia ./cmd/spolia/
 
 FROM alpine:3.24
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates \
+    && mkdir -p /config /state && chmod 1777 /config /state
 COPY --from=builder /spolia /usr/local/bin/spolia
 # Config in /config/spolia/, the state (what --new remembers) in /state/spolia/.
 ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/state

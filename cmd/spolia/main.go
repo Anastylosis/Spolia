@@ -208,7 +208,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 	}
 	newOnly, _ := flags.GetBool("new")
 	full, _ := flags.GetBool("full")
-	st, err := openState(cmd, cfg, dryRun)
+	st, err := openState(cmd, cfg, dryRun, stderr)
 	if err != nil {
 		return exitFailure, err
 	}
@@ -252,7 +252,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 }
 
 // openState opens the state the flags ask for; nil with --no-state.
-func openState(cmd *cobra.Command, cfg *config.Config, dryRun bool) (*state.DB, error) {
+func openState(cmd *cobra.Command, cfg *config.Config, dryRun bool, stderr io.Writer) (*state.DB, error) {
 	flags := cmd.Flags()
 	newOnly, _ := flags.GetBool("new")
 	full, _ := flags.GetBool("full")
@@ -279,6 +279,10 @@ func openState(cmd *cobra.Command, cfg *config.Config, dryRun bool) (*state.DB, 
 	}
 	st, err := open(path)
 	if err != nil {
+		if !newOnly {
+			_, _ = fmt.Fprintf(stderr, "Notice: running without the state, so --new will not know this run: %v\n", err)
+			return nil, nil
+		}
 		return nil, configError{err}
 	}
 	return st, nil
