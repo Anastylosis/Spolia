@@ -24,6 +24,9 @@ func TestPath(t *testing.T) {
 		{"creator default", Layout{}, site.Album{Name: "jane", Kind: site.KindCreator}, site.File{Name: "2025-03-05 - a.mp4", Post: post}, "bunkr/jane/2025-03-05 - a.mp4"},
 		{"date prefix", Layout{Creator: "{creator}/{post_date}_{file}"}, site.Album{Name: "jane", Kind: site.KindCreator}, site.File{Name: "a.mp4", Post: post}, "jane/2025-03-05_a.mp4"},
 		{"empty date drops separator", Layout{Creator: "{creator}/{post_date}_{file}"}, site.Album{Name: "jane", Kind: site.KindCreator}, site.File{Name: "a.mp4"}, "jane/a.mp4"},
+		{"site prefix dropped", Layout{}, site.Album{Name: "bunkr-onlyfans-jane", Kind: site.KindCreator}, site.File{Name: "a.mp4"}, "bunkr/onlyfans-jane/a.mp4"},
+		{"site-like word kept", Layout{}, site.Album{Name: "bunkrfans"}, site.File{Name: "a.mp4"}, "bunkr/bunkrfans/a.mp4"},
+		{"bare site name kept", Layout{}, site.Album{Name: "bunkr"}, site.File{Name: "a.mp4"}, "bunkr/bunkr/a.mp4"},
 		{"old msd shape", Layout{Host: "{album}/{file}"}, site.Album{Name: "Trip"}, site.File{Name: "a.mp4"}, "Trip/a.mp4"},
 		{"unsafe names", Layout{}, site.Album{Name: "../.."}, site.File{Name: "../x.mp4", Folder: "../../etc"}, "bunkr/_/_/_/etc/_x.mp4"},
 	}

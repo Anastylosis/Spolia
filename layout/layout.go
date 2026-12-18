@@ -115,15 +115,16 @@ func (l Layout) Path(siteName string, album *site.Album, file site.File) (string
 
 // Vars returns the token values for one file.
 func Vars(siteName string, album *site.Album, file site.File) map[string]string {
+	name := trimSite(album.Name, siteName)
 	v := map[string]string{
 		"site":   siteName,
-		"album":  album.Name,
+		"album":  name,
 		"folder": file.Folder,
 		"file":   file.Name,
 		"id":     file.ID,
 	}
 	if album.Kind == site.KindCreator {
-		v["creator"] = album.Name
+		v["creator"] = name
 	}
 	if p := file.Post; p != nil {
 		v["post_id"] = p.ID
@@ -133,6 +134,18 @@ func Vars(siteName string, album *site.Album, file site.File) map[string]string 
 		}
 	}
 	return v
+}
+
+// trimSite drops a leading site name ("redgifs-user-x" under redgifs), which
+// the {site} folder already says.
+func trimSite(name, siteName string) string {
+	if len(name) <= len(siteName)+1 || !strings.EqualFold(name[:len(siteName)], siteName) {
+		return name
+	}
+	if rest := strings.TrimLeft(name[len(siteName):], " _-"); rest != name[len(siteName):] && rest != "" {
+		return rest
+	}
+	return name
 }
 
 type part struct {

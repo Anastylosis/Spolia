@@ -231,6 +231,11 @@ Tokens:
 | `{file}` | the filename; required, in the last part |
 | `{id}` | the file's ID on the site |
 
+An album or creator name that starts with the site's own name, such as
+`redgifs-user-jane` or `coomerfans-onlyfans-jane`, loses that prefix in
+`{album}` and `{creator}`, since `{site}` already says it: `redgifs/user-jane/`.
+Source records keep the full name.
+
 A part whose tokens are all empty is left out, so an album without a name puts
 its files straight into `{site}/`. Inside a part, an empty token also drops one
 neighbouring separator (`_`, `-`, space or `.`): `{post_date}_{file}` becomes
