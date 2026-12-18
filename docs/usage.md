@@ -39,6 +39,7 @@ Technical reference for running `spolia`.
 | `--no-state` | bool | false | Neither read nor write the state for this run. |
 | `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
 | `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
+| `--quality` | string | best | For studio sites: `best`, `smallest`, or the largest rendition at most this tall (`720`). |
 | `--thumbnails` | bool | false | Download previews instead of originals from creator sites that have them: Kemono/Pawchive thumbnails and Redgifs posters. Preview files get their own names (` (thumbnail)` before the extension), so they never stand in for the originals. `--kemono-thumbnails` still works as an alias. |
 | `--debug`, `-d` | count | 0 | Enable debug logs on stderr. Stackable. |
 | `--help`, `-h` | bool | false | Show command help. |
@@ -243,6 +244,7 @@ Files are placed under the output directory by a layout pattern. The defaults:
 |---|---|---|
 | File host album or file | `{site}/{album}/{folder}/{file}` | `bunkr/Trip/clip.mp4` |
 | Creator page or post | `{site}/{creator}/{file}` | `kemono/patreon-123-jane/2025-03-05 - Title - 1 - 01 - a.jpg` |
+| Studio (members area) | `{site}/{album}/{file}` | `pornnerd/Wicked Sexy Melanie/2026-12-17 - Title - 2715.mp4` |
 
 Creator handlers already start each filename with the post date, so the default
 creator pattern does not add it again.

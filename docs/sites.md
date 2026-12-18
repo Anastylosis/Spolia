@@ -14,6 +14,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Instagram | `instagram` | `/<username>`, `/reel/<shortcode>` |
 | Kemono/Pawchive | `kemono` | `/<service>/user/<id>` |
 | Pixeldrain | `pixeldrain` | `/l/<id>`, `/u/<id>` |
+| Porn Nerd Network (studio, 93 sites) | `pornnerd` | any link on a network site, e.g. `wickedsexymelanie.com/members/new/` |
 | Redgifs | `redgifs` | `/users/<username>`, `/niches/<slug>` |
 | Turbo | `turbo` | `/a/<id>`, `/d/<id>`, `/v/<id>` |
 
@@ -165,6 +166,56 @@ Notes:
 
 - Resolves public lists and public single files.
 - No credentials are currently supported.
+
+## Porn Nerd Network
+
+A studio handler: it downloads what your own membership lets you download.
+One membership covers 93 sites (Wicked Sexy Melanie, Swing My Wife, Touch The
+Body HD and the rest of the members area's "Our Sites" page), and one login
+works on all of them.
+
+Examples:
+
+```text
+https://www.wickedsexymelanie.com/members/new/
+https://www.wickedsexymelanie.com/members/new/videos.php?action=view&id=2715
+https://www.wickedsexymelanie.com/
+https://www.pornnerdnetwork.com/members/IvoryCane/
+https://www.aggressivepass.com/members/AshOnFire/
+```
+
+Any link on a network site works; the site's whole video list is fetched,
+newest first. A `videos.php?action=view&id=N` link fetches that one scene.
+
+Login, in the config file. Keep the password out of it: either a file whose
+first line is the username and second the password (`chmod 600`), or an
+environment variable:
+
+```yaml
+logins:
+  pornnerd:
+    credentials_file: ~/.config/spolia/pornnerd-login
+    # or:
+    # username: me
+    # password_env: PORNNERD_PASSWORD
+```
+
+Notes:
+
+- The login is sent only over https and only to the network's own hosts, never
+  to a link elsewhere, and never written to logs, records or the state.
+- `--quality` picks the rendition: `best` (default), `smallest`, or the largest
+  no taller than a number, such as `720`. The sites label some renditions with
+  sizes they do not have (an "HD" label that links to the same file as another),
+  so Spolia compares the files, not the labels. A rendition other than the best
+  gets its own name, ` (360p)` and so on.
+- Scenes land in `pornnerd/<site name>/` (`layout.studio`), named
+  `YYYY-MM-DD - Title - ID.mp4`. The ID keeps scenes with the same date and
+  title apart.
+- `--new` stops at the first page of scenes an earlier run listed, as for
+  creator pages.
+- Requests are a second apart, to be gentle with a paid account.
+- Sites with no videos say so with a not-found error.
 
 ## Redgifs
 

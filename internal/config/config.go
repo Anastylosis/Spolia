@@ -15,17 +15,18 @@ import (
 )
 
 type Config struct {
-	DownloadDir    string        `yaml:"download_dir"`
-	Concurrency    int           `yaml:"concurrency"`
-	MaxConnections int           `yaml:"max_connections"`
-	RequestDelay   time.Duration `yaml:"request_delay"`
-	NoResume       bool          `yaml:"no_resume"`
-	Layout         LayoutConfig  `yaml:"layout"`
-	Records        bool          `yaml:"records"`
-	Library        LibraryConfig `yaml:"library"`
-	State          string        `yaml:"state"`
-	Cookies        []string      `yaml:"cookies"`
-	Sites          SitesConfig   `yaml:"sites"`
+	DownloadDir    string           `yaml:"download_dir"`
+	Concurrency    int              `yaml:"concurrency"`
+	MaxConnections int              `yaml:"max_connections"`
+	RequestDelay   time.Duration    `yaml:"request_delay"`
+	NoResume       bool             `yaml:"no_resume"`
+	Layout         LayoutConfig     `yaml:"layout"`
+	Records        bool             `yaml:"records"`
+	Library        LibraryConfig    `yaml:"library"`
+	State          string           `yaml:"state"`
+	Cookies        []string         `yaml:"cookies"`
+	Logins         map[string]Login `yaml:"logins"`
+	Sites          SitesConfig      `yaml:"sites"`
 
 	// Notices are deprecation warnings for the CLI to print.
 	Notices []string `yaml:"-"`
@@ -54,6 +55,35 @@ type CoveConfig struct {
 type LayoutConfig struct {
 	Host    string `yaml:"host"`
 	Creator string `yaml:"creator"`
+	Studio  string `yaml:"studio"`
+}
+
+// Login is a site membership. The password is read from an environment
+// variable or from a file whose first line is the username and second the
+// password; it is never stored in the config itself.
+type Login struct {
+	Username        string `yaml:"username"`
+	PasswordEnv     string `yaml:"password_env"`
+	CredentialsFile string `yaml:"credentials_file"`
+}
+
+// Resolve returns the username and password, or empty strings.
+func (l Login) Resolve() (string, string, error) {
+	if l.CredentialsFile != "" {
+		data, err := os.ReadFile(ExpandPath(l.CredentialsFile))
+		if err != nil {
+			return "", "", err
+		}
+		lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+		if len(lines) < 2 || strings.TrimSpace(lines[0]) == "" {
+			return "", "", fmt.Errorf("%s: want the username on line 1 and the password on line 2", l.CredentialsFile)
+		}
+		return strings.TrimSpace(lines[0]), strings.TrimRight(lines[1], "\r"), nil
+	}
+	if l.Username == "" {
+		return "", "", nil
+	}
+	return l.Username, os.Getenv(l.PasswordEnv), nil
 }
 
 type SitesConfig struct {

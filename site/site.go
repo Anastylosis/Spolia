@@ -44,6 +44,9 @@ type Options struct {
 	// Thumbnails asks creator handlers for previews instead of originals,
 	// where the site has them.
 	Thumbnails bool
+	// Quality picks a studio rendition: "" or "best", "smallest", or a
+	// maximum height such as "720".
+	Quality string
 	// Cookies are the user's browser cookies, for sites that need a login;
 	// a handler sends each site only its own (kit.CookiesFor).
 	Cookies []*http.Cookie

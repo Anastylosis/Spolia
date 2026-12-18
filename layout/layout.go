@@ -14,6 +14,7 @@ import (
 const (
 	DefaultHost    = "{site}/{album}/{folder}/{file}"
 	DefaultCreator = "{site}/{creator}/{file}"
+	DefaultStudio  = "{site}/{album}/{file}"
 )
 
 // fileNameMax leaves room under the usual 255-byte limit for the suffixes
@@ -30,9 +31,16 @@ var tokens = map[string]bool{
 type Layout struct {
 	Host    string
 	Creator string
+	Studio  string
 }
 
 func (l Layout) pattern(k site.Kind) string {
+	if k == site.KindStudio {
+		if l.Studio != "" {
+			return l.Studio
+		}
+		return DefaultStudio
+	}
 	if k == site.KindCreator {
 		if l.Creator != "" {
 			return l.Creator
@@ -47,7 +55,7 @@ func (l Layout) pattern(k site.Kind) string {
 
 // Validate reports the first problem in either pattern.
 func (l Layout) Validate() error {
-	for _, p := range []string{l.pattern(site.KindHost), l.pattern(site.KindCreator)} {
+	for _, p := range []string{l.pattern(site.KindHost), l.pattern(site.KindCreator), l.pattern(site.KindStudio)} {
 		if err := Validate(p); err != nil {
 			return err
 		}

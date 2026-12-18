@@ -52,6 +52,8 @@ sites:
 | `request_delay` | duration | site default | Delay between download requests. CLI: `--request-delay`. |
 | `no_resume` | bool | false | Disable `.part` resume behavior. CLI: `--no-resume`. |
 | `layout.host` | string | `{site}/{album}/{folder}/{file}` | Where file host downloads go. CLI: `--layout` sets both patterns. See [usage.md](usage.md#output-behavior). |
+| `layout.studio` | string | `{site}/{album}/{file}` | Where studio downloads go. |
+| `logins.<handler>` | map | none | A site membership: `credentials_file` (username on line 1, password on line 2) or `username` with `password_env`. See [sites.md](sites.md#porn-nerd-network). |
 | `layout.creator` | string | `{site}/{creator}/{file}` | Where creator page downloads go. |
 | `library.source` | string | cove if `library.cove.url` is set, else stash | What a bare `--missing` compares against: `stash`, `cove` or a folder path. |
 | `library.stash.url`, `library.stash.api_key_env` | string | empty | Stash server, and the name of the environment variable holding its API key. |

@@ -106,6 +106,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	f.Bool("no-state", false, "neither read nor write the state")
 	f.Bool("dry-run", false, "list files and where they would go, without downloading")
 	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
+	f.String("quality", "", "for studio sites: best (default), smallest, or the largest at most this tall, e.g. 720")
 	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Pawchive, Redgifs)")
 	f.Bool("kemono-thumbnails", false, "")
 	_ = f.MarkHidden("kemono-thumbnails")
@@ -158,7 +159,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 	if err := applyFlags(cmd, cfg); err != nil {
 		return exitFailure, usageError{err}
 	}
-	lay := layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator}
+	lay := layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator, Studio: cfg.Layout.Studio}
 	if err := lay.Validate(); err != nil {
 		return exitFailure, usageError{err}
 	}
@@ -175,7 +176,9 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		_, _ = fmt.Fprintf(stderr, "Skipping %d repeated link(s).\n", repeated)
 	}
 
-	configureSites(cfg)
+	if err := configureSites(cfg); err != nil {
+		return exitFailure, configError{err}
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -330,7 +333,7 @@ func selection(cmd *cobra.Command) (run.Select, error) {
 // filterKey names every option that changes which files a run fetches.
 func filterKey(cmd *cobra.Command) string {
 	var parts []string
-	for _, name := range []string{"since", "until", "type", "missing", "maybe", "performer", "thumbnails", "kemono-thumbnails"} {
+	for _, name := range []string{"since", "until", "type", "missing", "maybe", "performer", "thumbnails", "kemono-thumbnails", "quality"} {
 		if f := cmd.Flags().Lookup(name); f != nil && f.Changed {
 			parts = append(parts, name+"="+f.Value.String())
 		}
@@ -358,7 +361,7 @@ func applyFlags(cmd *cobra.Command, cfg *config.Config) error {
 		cfg.NoResume = true
 	}
 	if v, _ := flags.GetString("layout"); v != "" {
-		cfg.Layout = config.LayoutConfig{Host: v, Creator: v}
+		cfg.Layout = config.LayoutConfig{Host: v, Creator: v, Studio: v}
 	}
 	if v, _ := flags.GetBool("no-records"); v {
 		cfg.Records = false
@@ -436,6 +439,7 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 	if err != nil {
 		return nil, err
 	}
+	quality, _ := cmd.Flags().GetString("quality")
 	thumbs, _ := cmd.Flags().GetBool("thumbnails")
 	oldThumbs, _ := cmd.Flags().GetBool("kemono-thumbnails")
 	for i := range links {
@@ -444,17 +448,30 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 		}
 		links[i].Options.Thumbnails = thumbs || oldThumbs
 		links[i].Options.Cookies = cookies
+		links[i].Options.Quality = quality
 	}
 	return links, nil
 }
 
 // configureSites applies config to the shared handler instances.
-func configureSites(cfg *config.Config) {
+func configureSites(cfg *config.Config) error {
 	for _, s := range site.List() {
-		if h, ok := s.(*sitegofile.Gofile); ok {
+		switch h := s.(type) {
+		case *sitegofile.Gofile:
 			h.SetAccountToken(cfg.Sites.Gofile.AccountToken)
+		case interface{ SetLogin(user, password string) }:
+			login, ok := cfg.Logins[s.Name()]
+			if !ok {
+				continue
+			}
+			user, password, err := login.Resolve()
+			if err != nil {
+				return fmt.Errorf("logins.%s: %w", s.Name(), err)
+			}
+			h.SetLogin(user, password)
 		}
 	}
+	return nil
 }
 
 func exitCode(results []*run.LinkResult) int {

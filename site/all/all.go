@@ -16,6 +16,7 @@ import (
 	_ "github.com/Anastylosis/Spolia/site/instagram"
 	_ "github.com/Anastylosis/Spolia/site/kemono"
 	_ "github.com/Anastylosis/Spolia/site/pixeldrain"
+	_ "github.com/Anastylosis/Spolia/site/pornnerd"
 	_ "github.com/Anastylosis/Spolia/site/redgifs"
 	_ "github.com/Anastylosis/Spolia/site/turbo"
 )

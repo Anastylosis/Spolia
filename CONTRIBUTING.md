@@ -48,8 +48,11 @@ There are two kinds, each with a template to copy:
 | File host | Albums, folders and single files (Bunkr, Gofile, Pixeldrain) | `site/template/host` |
 | Creator page | A creator's posts and the files in them (Kemono, Instagram) | `site/template/creator` |
 
-Studios with members' areas are a third kind, planned; their handlers will log
-in with credentials the user supplies.
+Studios with members' areas are the third kind (`site.KindStudio`), with the
+user's own login. `site/pornnerd` is the example: it takes its login through a
+`SetLogin(user, password string)` method, which the CLI calls with
+`logins.<handler>` from the config, sends it only over https to its own hosts,
+and never puts it in a file's ID, name, URL or Ref.
 
 ### Steps
 
