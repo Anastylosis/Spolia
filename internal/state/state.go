@@ -18,7 +18,7 @@ import (
 	"github.com/Anastylosis/Spolia/site"
 )
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 const schema = `
 CREATE TABLE IF NOT EXISTS fetched (
@@ -39,6 +39,13 @@ CREATE TABLE IF NOT EXISTS posts (
 	url     TEXT NOT NULL,
 	post_id TEXT NOT NULL,
 	PRIMARY KEY (site, url, post_id)
+);
+CREATE TABLE IF NOT EXISTS dead (
+	site  TEXT NOT NULL,
+	url   TEXT NOT NULL,
+	since TEXT NOT NULL,
+	runs  INTEGER NOT NULL,
+	PRIMARY KEY (site, url)
 );
 CREATE TABLE IF NOT EXISTS links (
 	site      TEXT NOT NULL,
@@ -191,6 +198,43 @@ func (d *DB) Finish(siteName, url string, postIDs []string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// LinkNotFound counts one more run in which the link was not found, and
+// returns how many in a row that makes and since when.
+func (d *DB) LinkNotFound(siteName, url string) (int, time.Time, error) {
+	if d == nil || d.db == nil {
+		return 0, time.Time{}, nil
+	}
+	if !d.readOnly {
+		if _, err := d.db.Exec(`INSERT INTO dead (site, url, since, runs) VALUES (?, ?, ?, 1)
+			ON CONFLICT (site, url) DO UPDATE SET runs = runs + 1`, siteName, url, now()); err != nil {
+			return 0, time.Time{}, err
+		}
+	}
+	var runs int
+	var since string
+	err := d.db.QueryRow(`SELECT runs, since FROM dead WHERE site = ? AND url = ?`, siteName, url).Scan(&runs, &since)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 1, time.Now().UTC(), nil
+	}
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	t, _ := time.Parse(time.RFC3339, since)
+	if d.readOnly {
+		runs++
+	}
+	return runs, t, nil
+}
+
+// LinkFound forgets that a link was ever not found.
+func (d *DB) LinkFound(siteName, url string) error {
+	if d == nil || d.db == nil || d.readOnly {
+		return nil
+	}
+	_, err := d.db.Exec(`DELETE FROM dead WHERE site = ? AND url = ?`, siteName, url)
+	return err
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }

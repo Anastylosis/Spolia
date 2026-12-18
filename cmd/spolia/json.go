@@ -8,6 +8,7 @@ import (
 	"net"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/run"
@@ -33,27 +34,29 @@ type jsonError struct {
 }
 
 type linkJSON struct {
-	URL          string      `json:"url"`
-	Site         string      `json:"site,omitempty"`
-	Album        string      `json:"album,omitempty"`
-	Kind         string      `json:"kind,omitempty"`
-	Status       run.Status  `json:"status"`
-	Files        int         `json:"files"`
-	Downloaded   int         `json:"downloaded"`
-	Present      int         `json:"present"`
-	Failed       int         `json:"failed"`
-	Duplicates   int         `json:"duplicates"`
-	Before       int         `json:"before"`
-	Excluded     int         `json:"excluded"`
-	StoppedEarly bool        `json:"stoppedEarly,omitempty"`
-	StateError   string      `json:"stateError,omitempty"`
-	Owned        int         `json:"owned"`
-	Maybe        []maybeJSON `json:"maybe,omitempty"`
-	Bytes        int64       `json:"bytes"`
-	Failures     []fileJSON  `json:"failures,omitempty"`
-	NoRecord     []fileJSON  `json:"recordFailures,omitempty"`
-	Planned      []fileJSON  `json:"planned,omitempty"`
-	Elapsed      float64     `json:"elapsedSeconds"`
+	URL           string      `json:"url"`
+	Site          string      `json:"site,omitempty"`
+	Album         string      `json:"album,omitempty"`
+	Kind          string      `json:"kind,omitempty"`
+	Status        run.Status  `json:"status"`
+	Files         int         `json:"files"`
+	Downloaded    int         `json:"downloaded"`
+	Present       int         `json:"present"`
+	Failed        int         `json:"failed"`
+	Duplicates    int         `json:"duplicates"`
+	Before        int         `json:"before"`
+	Excluded      int         `json:"excluded"`
+	StoppedEarly  bool        `json:"stoppedEarly,omitempty"`
+	NotFoundRuns  int         `json:"notFoundRuns,omitempty"`
+	NotFoundSince string      `json:"notFoundSince,omitempty"`
+	StateError    string      `json:"stateError,omitempty"`
+	Owned         int         `json:"owned"`
+	Maybe         []maybeJSON `json:"maybe,omitempty"`
+	Bytes         int64       `json:"bytes"`
+	Failures      []fileJSON  `json:"failures,omitempty"`
+	NoRecord      []fileJSON  `json:"recordFailures,omitempty"`
+	Planned       []fileJSON  `json:"planned,omitempty"`
+	Elapsed       float64     `json:"elapsedSeconds"`
 }
 
 type maybeJSON struct {
@@ -115,6 +118,10 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 	}
 	if r.StateErr != nil {
 		out.StateError = r.StateErr.Error()
+	}
+	if r.NotFoundRuns > 0 {
+		out.NotFoundRuns = r.NotFoundRuns
+		out.NotFoundSince = r.NotFoundSince.UTC().Format(time.RFC3339)
 	}
 	for _, f := range r.RecordFailures {
 		out.NoRecord = append(out.NoRecord, fileJSON{Name: f.File.Name, Path: j.rel(f.Path), Error: f.Err.Error()})

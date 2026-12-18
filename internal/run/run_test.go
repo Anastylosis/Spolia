@@ -270,3 +270,19 @@ func TestRunRecordsPostsWithoutFiles(t *testing.T) {
 		t.Error("a post without files must count as listed, or pages holding one never stop early")
 	}
 }
+
+func TestRunCountsDeadLinks(t *testing.T) {
+	st, err := state.Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	s := &fakeSite{name: "alpha", albums: map[string][]string{}}
+	r := &Runner{Match: func(string) site.Site { return s }, State: st}
+	for want := 1; want <= 2; want++ {
+		res := r.Run(context.Background(), []input.Link{{URL: "https://alpha/gone"}})
+		if res[0].NotFoundRuns != want {
+			t.Errorf("run %d: NotFoundRuns %d", want, res[0].NotFoundRuns)
+		}
+	}
+}

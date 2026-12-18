@@ -41,6 +41,7 @@ Summary line, always last:
 | `downloaded`, `present`, `failed` | Of those: fetched now, already complete on disk, failed. |
 | `duplicates` | Files skipped because an earlier link of the run already had them. |
 | `stoppedEarly` | Present and true when `--new` stopped a creator listing at posts an earlier run listed. |
+| `notFoundRuns`, `notFoundSince` | On a link that was not found: how many runs in a row it has not been found, this one included, and since when. Kept in the [state](state.md); reset once the link works again. |
 | `before` | Files `--new` skipped because an earlier run fetched them. |
 | `excluded` | Files outside `--since`, `--until` or `--type`. |
 | `stateError` | Present when the state could not be updated; the downloads still count. |

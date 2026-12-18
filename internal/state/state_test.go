@@ -57,6 +57,26 @@ func TestState(t *testing.T) {
 	}
 }
 
+func TestDeadLinks(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	for want := 1; want <= 3; want++ {
+		runs, since, err := d.LinkNotFound("x", "https://x/a")
+		if err != nil || runs != want || since.IsZero() {
+			t.Fatalf("run %d: runs %d since %v err %v", want, runs, since, err)
+		}
+	}
+	if err := d.LinkFound("x", "https://x/a"); err != nil {
+		t.Fatal(err)
+	}
+	if runs, _, _ := d.LinkNotFound("x", "https://x/a"); runs != 1 {
+		t.Errorf("after the link worked again: runs %d, want 1", runs)
+	}
+}
+
 func TestConcurrentWriters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.db")
 	a, err := Open(path)

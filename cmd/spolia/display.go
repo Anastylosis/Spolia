@@ -119,6 +119,9 @@ func (d *display) LinkDone(r *run.LinkResult) {
 			_, _ = fmt.Fprintf(&b, "✗ %s: all %d files failed", label(r), r.Failed)
 		} else {
 			_, _ = fmt.Fprintf(&b, "✗ %s: %s", r.Link.URL, humanError(r.Err))
+			if r.NotFoundRuns > 1 {
+				_, _ = fmt.Fprintf(&b, " (not found on the last %d runs, since %s)", r.NotFoundRuns, r.NotFoundSince.Local().Format("2006-01-02"))
+			}
 		}
 	}
 	for _, f := range r.Failures {

@@ -45,8 +45,12 @@ type LinkResult struct {
 	Excluded   int // left out by Select
 	// StoppedEarly says the listing ended at posts an earlier run listed.
 	StoppedEarly bool
-	Owned        int // in the library already (Filter)
-	Maybe        []Judged
+	// NotFoundRuns counts runs in a row, this one included, in which the
+	// link was not found, since NotFoundSince. Zero when it was found.
+	NotFoundRuns  int
+	NotFoundSince time.Time
+	Owned         int // in the library already (Filter)
+	Maybe         []Judged
 
 	engine.Result
 
@@ -183,6 +187,7 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 	r.started(res)
 	done := func() {
 		res.Elapsed = time.Since(start)
+		r.trackDead(res)
 		r.done(res)
 	}
 
@@ -283,6 +288,22 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		r.finish(res, listed)
 	}
 	done()
+}
+
+func (r *Runner) trackDead(res *LinkResult) {
+	switch {
+	case res.Status == Failed && errors.Is(res.Err, site.ErrNotFound):
+		runs, since, err := r.State.LinkNotFound(res.Site, res.Link.URL)
+		if err != nil {
+			res.setStateErr(err)
+			return
+		}
+		res.NotFoundRuns, res.NotFoundSince = runs, since
+	case res.Status == Done && !r.DryRun:
+		if err := r.State.LinkFound(res.Site, res.Link.URL); err != nil {
+			res.setStateErr(err)
+		}
+	}
 }
 
 func (r *Runner) record(res *LinkResult, album *site.Album, f site.File, path, status string) {

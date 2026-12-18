@@ -26,6 +26,11 @@ changes it. Several Spolia runs can share one state at the same time.
 - For each link: whether its last run finished with every file fetched, which
   filters it used, and the posts it listed.
 
+- Links that were not found: how many runs in a row, and since when. A run
+  shows it next to the error (`not found on the last 4 runs, since
+  2026-12-01`), so a dead link in a scheduled list stands out. The count resets
+  as soon as the link works again.
+
 It never records passwords, tokens or download links.
 
 ## --new
