@@ -232,3 +232,41 @@ func TestSelect(t *testing.T) {
 		}
 	}
 }
+
+type creatorSite struct{ server string }
+
+func (c *creatorSite) Name() string        { return "creator" }
+func (c *creatorSite) Match(string) bool   { return true }
+func (c *creatorSite) Limits() site.Limits { return site.Limits{Concurrency: 1} }
+func (c *creatorSite) Resolve(context.Context, string, site.Options) (*site.Album, error) {
+	post := &site.Post{ID: "with-file"}
+	return &site.Album{Name: "jane", Kind: site.KindCreator, PostIDs: []string{"text-only", "with-file"},
+		Files: []site.File{{ID: "f", Name: "f.jpg", Size: 1, Post: post}}}, nil
+}
+func (c *creatorSite) DownloadRequest(context.Context, site.File) (*site.DownloadRequest, error) {
+	return &site.DownloadRequest{URL: c.server + "/f"}, nil
+}
+
+func TestRunRecordsPostsWithoutFiles(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("x")) }))
+	defer ts.Close()
+	st, err := state.Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	c := &creatorSite{server: ts.URL}
+	r := &Runner{
+		Engine: engine.Engine{OutputDir: t.TempDir(), Retry: engine.RetryPolicy{BaseDelay: time.Millisecond}},
+		Match:  func(string) site.Site { return c },
+		State:  st,
+		New:    true,
+	}
+	res := r.Run(context.Background(), []input.Link{{URL: "https://creator/jane"}})
+	if res[0].Status != Done {
+		t.Fatalf("status %s: %v", res[0].Status, res[0].Err)
+	}
+	if !st.PostSeen("creator", "https://creator/jane", "text-only") {
+		t.Error("a post without files must count as listed, or pages holding one never stop early")
+	}
+}

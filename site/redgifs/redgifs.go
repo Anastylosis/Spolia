@@ -97,6 +97,7 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 				continue
 			}
 			seen[gif.ID] = struct{}{}
+			album.PostIDs = append(album.PostIDs, gif.ID)
 
 			id, name, downloadURL := gif.ID, gif.fileName(), gif.downloadURL()
 			if opts.Thumbnails {

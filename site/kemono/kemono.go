@@ -87,6 +87,7 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) 
 			break
 		}
 		for _, post := range posts {
+			album.PostIDs = append(album.PostIDs, post.ID)
 			meta := postMeta(post, userURL)
 			if meta.URL != "" {
 				album.PostLinks = append(album.PostLinks, meta.URL)

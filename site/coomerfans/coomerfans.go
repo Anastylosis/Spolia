@@ -106,6 +106,7 @@ func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, opts site.Optio
 			}
 			seenPosts[post.url] = struct{}{}
 			album.PostLinks = append(album.PostLinks, post.url)
+			album.PostIDs = append(album.PostIDs, post.id)
 			// Seen is only offered after a clean run, so a seen post's files
 			// are all fetched; skipping its page saves a request.
 			if opts.Seen != nil && opts.Seen(post.id) {

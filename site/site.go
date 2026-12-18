@@ -85,6 +85,9 @@ type Album struct {
 	Kind      Kind
 	Files     []File
 	PostLinks []string
+	// PostIDs lists every post a creator handler listed, files or not. A
+	// post without files still counts when a later run looks for seen pages.
+	PostIDs []string
 }
 
 type DownloadRequest struct {

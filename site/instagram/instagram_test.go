@@ -38,12 +38,11 @@ func TestMatch(t *testing.T) {
 	}
 }
 
-func TestResolve_ProfileWithPagination(t *testing.T) {
-	var sawProfile, sawTimeline bool
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func profileServer(t *testing.T, sawProfile, sawTimeline *bool) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case profileInfoPath:
-			sawProfile = true
+			*sawProfile = true
 			if got := r.URL.Query().Get("username"); got != "salmahayek" {
 				t.Errorf("profile username = %q", got)
 			}
@@ -85,7 +84,7 @@ func TestResolve_ProfileWithPagination(t *testing.T) {
 				},
 			})
 		case "/graphql/query/":
-			sawTimeline = true
+			*sawTimeline = true
 			if got := r.URL.Query().Get("query_id"); got != timelineQueryID {
 				t.Errorf("query_id = %q", got)
 			}
@@ -117,6 +116,11 @@ func TestResolve_ProfileWithPagination(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	}))
+}
+
+func TestResolve_ProfileWithPagination(t *testing.T) {
+	var sawProfile, sawTimeline bool
+	ts := profileServer(t, &sawProfile, &sawTimeline)
 	defer ts.Close()
 
 	i := &Instagram{HTTPClient: ts.Client(), BaseURL: ts.URL}

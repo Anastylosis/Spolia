@@ -195,6 +195,7 @@ func (i *Instagram) addPost(album *site.Album, post mediaNode, dateCounts map[st
 	if shortcode == "" {
 		shortcode = shortcodeFallback
 	}
+	album.PostIDs = append(album.PostIDs, postID)
 	meta := &site.Post{ID: postID}
 	if ts := post.timestamp(); ts > 0 {
 		meta.Date = time.Unix(ts, 0).UTC()

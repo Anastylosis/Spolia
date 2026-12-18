@@ -110,6 +110,7 @@ func (c *Creator) Resolve(ctx context.Context, rawURL string, _ site.Options) (*
 				meta.Date = t
 			}
 			album.PostLinks = append(album.PostLinks, meta.URL)
+			album.PostIDs = append(album.PostIDs, post.ID)
 			for i, media := range post.Media {
 				album.Files = append(album.Files, site.File{
 					ID:   post.ID + ":" + media.ID,

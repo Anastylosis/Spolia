@@ -297,6 +297,12 @@ func (r *Runner) finish(res *LinkResult, posts []string) {
 func postIDs(album *site.Album) []string {
 	seen := map[string]bool{}
 	var ids []string
+	for _, id := range album.PostIDs {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
 	for _, f := range album.Files {
 		if f.Post != nil && f.Post.ID != "" && !seen[f.Post.ID] {
 			seen[f.Post.ID] = true
