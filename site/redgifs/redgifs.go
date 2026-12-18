@@ -74,10 +74,19 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 	}
 
 	seen := make(map[string]struct{})
+	stopped := false
 	for page := 1; page <= maxPageCount; page++ {
 		result, err := r.fetchListingPage(ctx, apiPath, page)
 		if err != nil {
 			return nil, err
+		}
+		ids := make([]string, len(result.Gifs))
+		for i, g := range result.Gifs {
+			ids[i] = g.ID
+		}
+		if site.AllSeen(opts.Seen, ids) {
+			stopped = true
+			break
 		}
 
 		for _, gif := range result.Gifs {
@@ -119,7 +128,7 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 		}
 	}
 
-	if len(album.Files) == 0 {
+	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("redgifs: %w: no downloadable files for %s %s", site.ErrNotFound, ref.kind, ref.id)
 	}
 	return album, nil

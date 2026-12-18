@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/kit"
 	"github.com/Anastylosis/Spolia/site/sitetest"
 )
 
@@ -304,7 +305,16 @@ func TestDefaults(t *testing.T) {
 	if k.Limits().ResolveDelay != time.Second {
 		t.Errorf("Limits().ResolveDelay = %v, want 1s", k.Limits().ResolveDelay)
 	}
-	if k.Limits().DownloadDelay != 500*time.Millisecond {
-		t.Errorf("Limits().DownloadDelay = %v, want 500ms", k.Limits().DownloadDelay)
+	if k.Limits().DownloadDelay != time.Second {
+		t.Errorf("Limits().DownloadDelay = %v, want 1s (Pawchive's asked pace)", k.Limits().DownloadDelay)
+	}
+}
+
+func TestAgentFor(t *testing.T) {
+	if agentFor("https://pawchive.pw") != kit.Agent {
+		t.Error("Pawchive must get Spolia's own user agent")
+	}
+	if agentFor("https://kemono.cr") == kit.Agent {
+		t.Error("Kemono keeps the browser user agent")
 	}
 }

@@ -65,10 +65,26 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) 
 		Kind: site.KindCreator,
 	}
 
+	stopped := false
 	for offset := 0; ; offset += pageSize {
+		if offset > 0 && agentFor(baseURL) == kit.Agent {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(time.Second):
+			}
+		}
 		posts, err := k.fetchPosts(ctx, baseURL, service, creatorID, offset)
 		if err != nil {
 			return nil, err
+		}
+		ids := make([]string, len(posts))
+		for i, p := range posts {
+			ids[i] = p.ID
+		}
+		if site.AllSeen(opts.Seen, ids) {
+			stopped = true
+			break
 		}
 		for _, post := range posts {
 			meta := postMeta(post, userURL)
@@ -82,7 +98,7 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) 
 		}
 	}
 
-	if len(album.Files) == 0 {
+	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("kemono: %w: no downloadable files for %s/%s", site.ErrNotFound, service, creatorID)
 	}
 
@@ -114,7 +130,7 @@ func (k *Kemono) getJSON(ctx context.Context, baseURL, apiPath string, dest any)
 	c := &kit.Client{
 		Site:                 "kemono",
 		HTTP:                 k.httpClient(),
-		Header:               http.Header{"User-Agent": {userAgent}, "Accept": {"text/css"}, "Referer": {baseURL + "/"}},
+		Header:               http.Header{"User-Agent": {agentFor(baseURL)}, "Accept": {"text/css"}, "Referer": {baseURL + "/"}},
 		ForbiddenIsRateLimit: true,
 	}
 	return c.JSON(ctx, http.MethodGet, baseURL+apiPath, nil, dest)
@@ -188,14 +204,24 @@ func (k *Kemono) DownloadRequest(_ context.Context, file site.File) (*site.Downl
 	return &site.DownloadRequest{
 		URL: link,
 		Headers: http.Header{
-			"User-Agent": {userAgent},
+			"User-Agent": {agentFor(baseURL)},
 			"Referer":    {baseURL + "/"},
 		},
 	}, nil
 }
 
+// Pawchive asks for at most one request a second and five downloads at once.
 func (k *Kemono) Limits() site.Limits {
-	return site.Limits{Concurrency: 3, ResolveDelay: time.Second, DownloadDelay: 500 * time.Millisecond}
+	return site.Limits{Concurrency: 3, ResolveDelay: time.Second, DownloadDelay: time.Second}
+}
+
+// agentFor answers Pawchive, which turns away clients posing as a browser,
+// with Spolia's own name; Kemono keeps the browser's.
+func agentFor(baseURL string) string {
+	if u, err := url.Parse(baseURL); err == nil && strings.HasSuffix(u.Hostname(), "pawchive.pw") {
+		return kit.Agent
+	}
+	return userAgent
 }
 
 func (k *Kemono) httpClient() *http.Client {

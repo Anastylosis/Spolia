@@ -41,7 +41,7 @@ func (i *Instagram) Match(rawURL string) bool {
 	return parseProfileURL(rawURL) != "" || parseReelURL(rawURL) != ""
 }
 
-func (i *Instagram) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
+func (i *Instagram) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
 	if shortcode := parseReelURL(rawURL); shortcode != "" {
 		return i.resolveReel(ctx, shortcode)
 	}
@@ -50,10 +50,10 @@ func (i *Instagram) Resolve(ctx context.Context, rawURL string, _ site.Options) 
 	if username == "" {
 		return nil, fmt.Errorf("instagram: %w: %s", site.ErrNotFound, rawURL)
 	}
-	return i.resolveProfile(ctx, username)
+	return i.resolveProfile(ctx, username, opts.Seen)
 }
 
-func (i *Instagram) resolveProfile(ctx context.Context, username string) (*site.Album, error) {
+func (i *Instagram) resolveProfile(ctx context.Context, username string, seen func(string) bool) (*site.Album, error) {
 	profile, err := i.fetchProfile(ctx, username)
 	if err != nil {
 		return nil, err
@@ -79,9 +79,12 @@ func (i *Instagram) resolveProfile(ctx context.Context, username string) (*site.
 	seenPosts := make(map[string]struct{})
 
 	conn := user.timeline()
-	i.addConnection(album, conn, dateCounts, seenPosts)
+	stopped := site.AllSeen(seen, conn.postIDs())
+	if !stopped {
+		i.addConnection(album, conn, dateCounts, seenPosts)
+	}
 
-	for page := 0; conn.PageInfo.HasNextPage && conn.PageInfo.EndCursor != ""; page++ {
+	for page := 0; !stopped && conn.PageInfo.HasNextPage && conn.PageInfo.EndCursor != ""; page++ {
 		if page >= maxTimelinePageCount {
 			return nil, fmt.Errorf("instagram: %w: pagination exceeded %d pages", site.ErrSiteChanged, maxTimelinePageCount)
 		}
@@ -90,10 +93,13 @@ func (i *Instagram) resolveProfile(ctx context.Context, username string) (*site.
 			return nil, err
 		}
 		conn = next.Data.User.EdgeOwnerToTimelineMedia
+		if stopped = site.AllSeen(seen, conn.postIDs()); stopped {
+			break
+		}
 		i.addConnection(album, conn, dateCounts, seenPosts)
 	}
 
-	if len(album.Files) == 0 {
+	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("instagram: %w: no downloadable files for %s", site.ErrNotFound, username)
 	}
 
@@ -159,6 +165,14 @@ func (i *Instagram) addMatchingReel(album *site.Album, conn mediaConnection, dat
 		}
 	}
 	return false
+}
+
+func (c mediaConnection) postIDs() []string {
+	ids := make([]string, 0, len(c.Edges))
+	for _, e := range c.Edges {
+		ids = append(ids, e.Node.mediaID(""))
+	}
+	return ids
 }
 
 func (i *Instagram) addConnection(album *site.Album, conn mediaConnection, dateCounts map[string]int, seenPosts map[string]struct{}) {

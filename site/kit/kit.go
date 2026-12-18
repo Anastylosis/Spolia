@@ -19,6 +19,10 @@ import (
 // UserAgent is a current desktop browser's.
 const UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 
+// Agent names Spolia honestly, for sites that ask downloaders to identify
+// themselves. The CLI adds its version.
+var Agent = "Spolia (+https://github.com/Anastylosis/Spolia)"
+
 // Client sends one site's requests. The zero value works.
 type Client struct {
 	// Site prefixes every error, such as "bunkr".

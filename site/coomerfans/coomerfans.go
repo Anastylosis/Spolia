@@ -58,7 +58,7 @@ func (c *CoomerFans) Match(rawURL string) bool {
 	return parseCreatorURL(rawURL) != nil || parsePostURL(rawURL) != nil
 }
 
-func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
+func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
 	if post := parsePostURL(rawURL); post != nil {
 		return c.resolvePost(ctx, post, rawURL)
 	}
@@ -77,6 +77,7 @@ func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ site.Options)
 
 	seenPosts := make(map[string]struct{})
 	seenPages := make(map[string]struct{})
+	stopped := false
 	for pageURL := c.pageURL(creator.path, 1); pageURL != ""; {
 		if _, ok := seenPages[pageURL]; ok {
 			return nil, fmt.Errorf("coomerfans: %w: repeated pagination URL %s", site.ErrSiteChanged, pageURL)
@@ -91,12 +92,25 @@ func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ site.Options)
 			return nil, fmt.Errorf("coomerfans: %w: no posts for %s", site.ErrNotFound, creator.creatorID)
 		}
 
+		ids := make([]string, len(posts))
+		for i, p := range posts {
+			ids[i] = p.id
+		}
+		if site.AllSeen(opts.Seen, ids) {
+			stopped = true
+			break
+		}
 		for _, post := range posts {
 			if _, ok := seenPosts[post.url]; ok {
 				continue
 			}
 			seenPosts[post.url] = struct{}{}
 			album.PostLinks = append(album.PostLinks, post.url)
+			// Seen is only offered after a clean run, so a seen post's files
+			// are all fetched; skipping its page saves a request.
+			if opts.Seen != nil && opts.Seen(post.id) {
+				continue
+			}
 
 			files, err := c.parsePostPage(ctx, c.baseURL()+post.path, post)
 			if err != nil {
@@ -108,7 +122,7 @@ func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ site.Options)
 		pageURL = nextPage
 	}
 
-	if len(album.Files) == 0 {
+	if len(album.Files) == 0 && !stopped {
 		return nil, fmt.Errorf("coomerfans: %w: no downloadable files for %s", site.ErrNotFound, creator.creatorID)
 	}
 

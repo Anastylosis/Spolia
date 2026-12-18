@@ -44,6 +44,10 @@ type Options struct {
 	// Thumbnails asks creator handlers for previews instead of originals,
 	// where the site has them.
 	Thumbnails bool
+	// Seen, when set, reports posts an earlier run fetched. A creator handler
+	// that lists newest first may stop after a whole page of seen posts; one
+	// seen post is not enough, since pinned posts come first.
+	Seen func(postID string) bool
 }
 
 type Limits struct {
@@ -97,4 +101,18 @@ type Site interface {
 	Resolve(ctx context.Context, url string, opts Options) (*Album, error)
 	DownloadRequest(ctx context.Context, file File) (*DownloadRequest, error)
 	Limits() Limits
+}
+
+// AllSeen reports whether every one of a page's post IDs was seen before,
+// which is when a creator handler may stop paging.
+func AllSeen(seen func(postID string) bool, ids []string) bool {
+	if seen == nil || len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		if !seen(id) {
+			return false
+		}
+	}
+	return true
 }
