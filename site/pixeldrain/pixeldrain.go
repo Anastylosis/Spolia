@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
+	"strings"
 
 	"github.com/Anastylosis/Spolia/site"
 )
@@ -13,9 +15,23 @@ import (
 const defaultBaseURL = "https://pixeldrain.com"
 
 var (
-	listPattern = regexp.MustCompile(`pixeldrain\.com/l/([a-zA-Z0-9]+)`)
-	filePattern = regexp.MustCompile(`pixeldrain\.com/u/([a-zA-Z0-9]+)`)
+	listPattern = regexp.MustCompile(`^/l/([a-zA-Z0-9]+)/?$`)
+	filePattern = regexp.MustCompile(`^/u/([a-zA-Z0-9]+)/?$`)
 )
+
+// linkPath returns the path of a pixeldrain.com link, or "" for any other host,
+// so a pixeldrain path inside another site's URL never matches.
+func linkPath(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return ""
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "pixeldrain.com", "www.pixeldrain.com":
+		return u.Path
+	}
+	return ""
+}
 
 func init() { site.Register(&Pixeldrain{}) }
 
@@ -26,15 +42,17 @@ type Pixeldrain struct {
 
 func (p *Pixeldrain) Name() string { return "pixeldrain" }
 
-func (p *Pixeldrain) Match(url string) bool {
-	return listPattern.MatchString(url) || filePattern.MatchString(url)
+func (p *Pixeldrain) Match(raw string) bool {
+	path := linkPath(raw)
+	return listPattern.MatchString(path) || filePattern.MatchString(path)
 }
 
 func (p *Pixeldrain) Resolve(ctx context.Context, url string, _ site.Options) (*site.Album, error) {
-	if m := listPattern.FindStringSubmatch(url); m != nil {
+	path := linkPath(url)
+	if m := listPattern.FindStringSubmatch(path); m != nil {
 		return p.resolveList(ctx, m[1])
 	}
-	if m := filePattern.FindStringSubmatch(url); m != nil {
+	if m := filePattern.FindStringSubmatch(path); m != nil {
 		return p.resolveFile(ctx, m[1])
 	}
 	return nil, fmt.Errorf("pixeldrain: %w: %s", site.ErrNotFound, url)
