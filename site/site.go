@@ -44,6 +44,9 @@ type Options struct {
 	// Thumbnails asks creator handlers for previews instead of originals,
 	// where the site has them.
 	Thumbnails bool
+	// Cookies are the user's browser cookies, for sites that need a login;
+	// a handler sends each site only its own (kit.CookiesFor).
+	Cookies []*http.Cookie
 	// Seen, when set, reports posts an earlier run fetched. A creator handler
 	// that lists newest first may stop after a whole page of seen posts; one
 	// seen post is not enough, since pinned posts come first.

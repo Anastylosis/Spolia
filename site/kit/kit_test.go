@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Anastylosis/Spolia/site"
@@ -53,5 +54,30 @@ func TestStatusErrors(t *testing.T) {
 	}
 	if !errors.Is(err, site.ErrRateLimited) {
 		t.Errorf("forbidden as rate limit: err = %v", err)
+	}
+}
+
+func TestCookies(t *testing.T) {
+	in := "# Netscape HTTP Cookie File\n" +
+		".instagram.com\tTRUE\t/\tTRUE\t4102444800\tsessionid\tabc\n" +
+		"#HttpOnly_.instagram.com\tTRUE\t/\tTRUE\t4102444800\tcsrftoken\txyz\n" +
+		".example.com\tTRUE\t/\tFALSE\t4102444800\tother\t1\n" +
+		".instagram.com\tTRUE\t/\tTRUE\t1000\told\tgone\n"
+	cookies, err := ParseCookies(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cookies) != 3 {
+		t.Fatalf("got %d cookies, want 3 (the expired one dropped)", len(cookies))
+	}
+	ig := CookiesFor(cookies, "www.instagram.com")
+	if len(ig) != 2 || ig[0].Name != "sessionid" {
+		t.Errorf("instagram cookies = %v", ig)
+	}
+	if len(CookiesFor(cookies, "notinstagram.com")) != 0 {
+		t.Error("a cookie must not leak to a host that merely ends in the same letters")
+	}
+	if _, err := ParseCookies(strings.NewReader("bad line\n")); err == nil {
+		t.Error("a malformed line must be an error")
 	}
 }

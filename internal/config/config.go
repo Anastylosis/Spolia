@@ -24,6 +24,7 @@ type Config struct {
 	Records        bool          `yaml:"records"`
 	Library        LibraryConfig `yaml:"library"`
 	State          string        `yaml:"state"`
+	Cookies        []string      `yaml:"cookies"`
 	Sites          SitesConfig   `yaml:"sites"`
 
 	// Notices are deprecation warnings for the CLI to print.

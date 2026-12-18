@@ -5,6 +5,7 @@
 Spolia handles credentials in one place:
 
 - **Site account tokens** — some sites (e.g. Gofile) accept an optional account token to unlock content that guest access cannot reach
+- **Browser cookies** — `--cookies` / `cookies:` files carry your logged-in sessions (Instagram needs one). Spolia sends each site only the cookies for its own domain, and never logs or records them. Treat the file like a password: `chmod 600`, and export a fresh one rather than keeping old sessions around.
 
 ### Best practices
 

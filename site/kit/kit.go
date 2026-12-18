@@ -4,12 +4,16 @@
 package kit
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 
@@ -143,4 +147,46 @@ func (c *Client) HTML(ctx context.Context, url string) (*goquery.Document, error
 		return nil, fmt.Errorf("%s: parse %s: %w", c.Site, url, err)
 	}
 	return doc, nil
+}
+
+// CookiesFor returns the cookies that belong to host: a cookie for
+// "instagram.com" or ".instagram.com" goes to www.instagram.com too.
+func CookiesFor(cookies []*http.Cookie, host string) []*http.Cookie {
+	host = strings.ToLower(host)
+	var out []*http.Cookie
+	for _, c := range cookies {
+		d := strings.TrimPrefix(strings.ToLower(c.Domain), ".")
+		if d != "" && (host == d || strings.HasSuffix(host, "."+d)) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// ParseCookies reads a Netscape cookies.txt, the format browser extensions
+// export. Expired cookies are dropped.
+func ParseCookies(r io.Reader) ([]*http.Cookie, error) {
+	var out []*http.Cookie
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		line = strings.TrimPrefix(line, "#HttpOnly_")
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		f := strings.Split(line, "\t")
+		if len(f) != 7 {
+			return nil, fmt.Errorf("cookies line %d: want 7 tab-separated fields, got %d", n, len(f))
+		}
+		exp, err := strconv.ParseInt(f[4], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("cookies line %d: bad expiry %q", n, f[4])
+		}
+		if exp > 0 && time.Unix(exp, 0).Before(time.Now()) {
+			continue
+		}
+		out = append(out, &http.Cookie{Domain: f[0], Path: f[2], Secure: strings.EqualFold(f[3], "TRUE"), Name: f[5], Value: f[6]})
+	}
+	return out, sc.Err()
 }

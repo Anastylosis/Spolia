@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/kit"
 )
 
 const (
@@ -41,7 +42,13 @@ func (i *Instagram) Match(rawURL string) bool {
 	return parseProfileURL(rawURL) != "" || parseReelURL(rawURL) != ""
 }
 
+// needLogin is what Instagram now answers anonymous clients with.
+const needLogin = "Instagram shows profiles only to logged-in users: export your browser's cookies for instagram.com to a cookies.txt and pass it with --cookies (see docs/sites.md)"
+
+type cookiesKey struct{}
+
 func (i *Instagram) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
+	ctx = context.WithValue(ctx, cookiesKey{}, kit.CookiesFor(opts.Cookies, "www.instagram.com"))
 	if shortcode := parseReelURL(rawURL); shortcode != "" {
 		return i.resolveReel(ctx, shortcode)
 	}
@@ -290,6 +297,7 @@ func (i *Instagram) getJSON(ctx context.Context, apiURL string, dest any) error 
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-IG-App-ID", webAppID)
 	req.Header.Set("Referer", i.baseURL()+"/")
+	loggedIn := addSession(req)
 
 	resp, err := i.httpClient().Do(req)
 	if err != nil {
@@ -299,12 +307,16 @@ func (i *Instagram) getJSON(ctx context.Context, apiURL string, dest any) error 
 
 	switch resp.StatusCode {
 	case http.StatusOK:
-	case http.StatusNotFound:
-		return fmt.Errorf("instagram: %w: %s", site.ErrNotFound, apiURL)
+	case http.StatusNotFound, http.StatusForbidden, http.StatusUnauthorized:
+		if !loggedIn {
+			return fmt.Errorf("instagram: %w: %s", site.ErrAuthRequired, needLogin)
+		}
+		if resp.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("instagram: %w: %s", site.ErrNotFound, apiURL)
+		}
+		return fmt.Errorf("instagram: %w: your Instagram login was refused; export fresh cookies", site.ErrAuthRequired)
 	case http.StatusTooManyRequests:
 		return fmt.Errorf("instagram: %w", site.ErrRateLimited)
-	case http.StatusForbidden, http.StatusUnauthorized:
-		return fmt.Errorf("instagram: %w: API denied", site.ErrAuthRequired)
 	default:
 		if resp.StatusCode >= 400 {
 			return fmt.Errorf("instagram: unexpected status %d for %s", resp.StatusCode, apiURL)
@@ -359,6 +371,7 @@ func (i *Instagram) getText(ctx context.Context, pageURL string) (string, error)
 		return "", err
 	}
 	req.Header.Set("User-Agent", pageUserAgent)
+	addSession(req)
 
 	resp, err := i.httpClient().Do(req)
 	if err != nil {
@@ -385,6 +398,23 @@ func (i *Instagram) getText(ctx context.Context, pageURL string) (string, error)
 		return "", err
 	}
 	return string(body), nil
+}
+
+// addSession attaches the user's Instagram cookies, if any, and reports
+// whether there is a login session among them.
+func addSession(req *http.Request) bool {
+	cookies, _ := req.Context().Value(cookiesKey{}).([]*http.Cookie)
+	loggedIn := false
+	for _, c := range cookies {
+		req.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
+		switch c.Name {
+		case "sessionid":
+			loggedIn = true
+		case "csrftoken":
+			req.Header.Set("X-CSRFToken", c.Value)
+		}
+	}
+	return loggedIn
 }
 
 func (i *Instagram) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {

@@ -23,6 +23,7 @@ Technical reference for running `spolia`.
 | `--concurrency`, `-c` | int | site default | Max concurrent downloads per site. |
 | `--max-connections` | int | 8 | Max downloads at once across all sites. Config: `max_connections`. |
 | `--request-delay` | duration | site default | Delay between download requests, for example `500ms`, `2s`, `1m`. |
+| `--cookies` | file | none | A `cookies.txt` exported from your browser, for sites that need your login (Instagram). Each site gets only its own cookies. Repeatable; config: `cookies`. |
 | `--password` | string | empty | Password for every link that does not carry its own `password=` option. |
 | `--no-resume` | bool | false | Ignore existing `.part` files and restart downloads. |
 | `--layout` | pattern | see [Output behavior](#output-behavior) | Where files go under the output directory, for every link. |

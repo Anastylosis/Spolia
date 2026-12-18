@@ -57,6 +57,7 @@ sites:
 | `library.stash.url`, `library.stash.api_key_env` | string | empty | Stash server, and the name of the environment variable holding its API key. |
 | `library.cove.url`, `library.cove.username` | string | empty | Cove server and user. |
 | `library.cove.password_env`, `library.cove.api_token_env` | string | empty | Names of the environment variables holding the Cove password, or an API token (used when no username is set). |
+| `cookies` | list of paths | none | `cookies.txt` files exported from your browser, for sites that need your login. CLI: `--cookies`. |
 | `state` | path | see [state.md](state.md) | The state database `--new` reads. CLI: `--state`. |
 | `records` | bool | true | Write a `.spolia.json` source record beside each file. CLI: `--no-records`. |
 | `sites.gofile.account_token` | string | empty | Optional Gofile account token. Env: `SPOLIA_GOFILE_TOKEN`, `GOFILE_TOKEN`. |

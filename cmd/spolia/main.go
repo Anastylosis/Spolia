@@ -89,6 +89,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	f.Int("max-connections", 0, fmt.Sprintf("max downloads at once across all sites (default %d)", defaultMaxConnections))
 	f.String("request-delay", "", "delay between requests (e.g. 5s)")
 	f.String("password", "", "password for links that do not carry their own")
+	f.StringArray("cookies", nil, "a cookies.txt exported from your browser, for sites that need your login; repeatable")
 	f.Bool("no-resume", false, "don't resume partial downloads")
 	f.String("layout", "", "where files go under the output directory, e.g. '{site}/{album}/{file}'")
 	f.Bool("no-records", false, "don't write a .spolia.json source record beside each file")
@@ -162,7 +163,7 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		return exitFailure, usageError{err}
 	}
 
-	links, err := readLinks(cmd, args, stdin)
+	links, err := readLinks(cmd, args, stdin, cfg.Cookies)
 	if err != nil {
 		return exitFailure, usageError{err}
 	}
@@ -365,7 +366,26 @@ func applyFlags(cmd *cobra.Command, cfg *config.Config) error {
 	return nil
 }
 
-func readLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link, error) {
+// loadCookies reads every cookies file from the config and --cookies.
+func loadCookies(cmd *cobra.Command, fromConfig []string) ([]*http.Cookie, error) {
+	files, _ := cmd.Flags().GetStringArray("cookies")
+	var out []*http.Cookie
+	for _, name := range append(fromConfig, files...) {
+		fh, err := os.Open(config.ExpandPath(name))
+		if err != nil {
+			return nil, fmt.Errorf("cookies: %w", err)
+		}
+		c, err := kit.ParseCookies(fh)
+		_ = fh.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cookies %s: %w", name, err)
+		}
+		out = append(out, c...)
+	}
+	return out, nil
+}
+
+func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles []string) ([]input.Link, error) {
 	password, _ := cmd.Flags().GetString("password")
 	files, _ := cmd.Flags().GetStringArray("input")
 
@@ -412,6 +432,10 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link
 		}
 		links = append(links, input.Link{URL: a, From: fmt.Sprintf("argument %d", i+1)})
 	}
+	cookies, err := loadCookies(cmd, cookieFiles)
+	if err != nil {
+		return nil, err
+	}
 	thumbs, _ := cmd.Flags().GetBool("thumbnails")
 	oldThumbs, _ := cmd.Flags().GetBool("kemono-thumbnails")
 	for i := range links {
@@ -419,6 +443,7 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link
 			links[i].Options.Password = password
 		}
 		links[i].Options.Thumbnails = thumbs || oldThumbs
+		links[i].Options.Cookies = cookies
 	}
 	return links, nil
 }

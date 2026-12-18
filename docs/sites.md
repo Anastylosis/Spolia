@@ -111,9 +111,15 @@ https://www.instagram.com/reel/<shortcode>/
 
 Notes:
 
-- Resolves public profile posts from Instagram's web JSON endpoints.
+- **Needs your login.** Since late 2026 Instagram shows profiles only to
+  logged-in users. Export your browser's cookies for instagram.com to a
+  `cookies.txt` (any "cookies.txt" browser extension does it) and pass it with
+  `--cookies`, or list it under `cookies:` in the config. Spolia sends
+  Instagram only its own cookies. Without them, an authentication-required
+  error says so.
+- Resolves profile posts from Instagram's web JSON endpoints.
 - Direct reel URLs resolve that reel only.
-- Private profiles return an authentication-required error.
+- Private profiles you do not follow return an authentication-required error.
 - Writes `post-links.txt`.
 - Downloaded files are placed under the username album directory.
 
