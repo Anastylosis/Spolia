@@ -9,10 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/semaphore"
 	"golang.org/x/time/rate"
 
 	"github.com/Anastylosis/Spolia/layout"
@@ -35,6 +36,24 @@ type Engine struct {
 	Layout layout.Layout
 	// Records writes a source record beside each file (see package record).
 	Records bool
+	// Gate, when set, caps transfers across every engine sharing it.
+	Gate *semaphore.Weighted
+}
+
+// Result counts what Run did with an album's files.
+type Result struct {
+	Downloaded int
+	Present    int // already complete on disk
+	Failed     int
+	Bytes      int64 // written by this run
+	Failures   []FileFailure
+}
+
+// FileFailure is one file Run could not fetch.
+type FileFailure struct {
+	File site.File
+	Path string
+	Err  error
 }
 
 func (e *Engine) httpClient() *http.Client {
@@ -54,12 +73,24 @@ func (e *Engine) progress() ProgressReporter {
 // Download fetches every file in album using s, writing them under
 // e.OutputDir and reporting progress via e.Progress.
 func (e *Engine) Download(ctx context.Context, s site.Site, album *site.Album) error {
+	_, err := e.Run(ctx, s, album)
+	return err
+}
+
+// Paths returns where each of album's files goes, in album order.
+func (e *Engine) Paths(siteName string, album *site.Album) ([]string, error) {
+	return e.paths(siteName, album)
+}
+
+// Run is Download that also reports what happened to each file.
+func (e *Engine) Run(ctx context.Context, s site.Site, album *site.Album) (Result, error) {
+	var res Result
 	paths, err := e.paths(s.Name(), album)
 	if err != nil {
-		return err
+		return res, err
 	}
 	if err := writePostLinks(commonDir(paths, e.OutputDir), album.PostLinks); err != nil {
-		return fmt.Errorf("write post links: %w", err)
+		return res, fmt.Errorf("write post links: %w", err)
 	}
 
 	concurrency := e.Concurrency
@@ -82,7 +113,7 @@ func (e *Engine) Download(ctx context.Context, s site.Site, album *site.Album) e
 	var g errgroup.Group
 	g.SetLimit(concurrency)
 
-	var succeeded, failed atomic.Int32
+	var mu sync.Mutex
 	for i := range album.Files {
 		file := album.Files[i]
 		dest := paths[i]
@@ -96,32 +127,44 @@ func (e *Engine) Download(ctx context.Context, s site.Site, album *site.Album) e
 					return nil
 				}
 			}
-			err := e.downloadFile(ctx, s, file, dest)
+			if e.Gate != nil {
+				if err := e.Gate.Acquire(ctx, 1); err != nil {
+					return nil
+				}
+				defer e.Gate.Release(1)
+			}
+			present, n, err := e.downloadFile(ctx, s, file, dest)
 			if err == nil && e.Records {
 				err = e.writeRecord(s.Name(), album, album.Files[i], dest)
 			}
-			if err != nil {
-				if !errors.Is(err, context.Canceled) {
-					failed.Add(1)
-					log.Printf("file failed: %s: %v", file.Name, err)
-				}
-				return nil
+			mu.Lock()
+			defer mu.Unlock()
+			res.Bytes += n
+			switch {
+			case err != nil && errors.Is(err, context.Canceled):
+			case err != nil:
+				res.Failed++
+				res.Failures = append(res.Failures, FileFailure{File: file, Path: dest, Err: err})
+				log.Printf("file failed: %s: %v", file.Name, err)
+			case present:
+				res.Present++
+			default:
+				res.Downloaded++
 			}
-			succeeded.Add(1)
 			return nil
 		})
 	}
 
 	_ = g.Wait()
-	e.progress().OnAlbumComplete(*album, int(succeeded.Load()), int(failed.Load()))
+	e.progress().OnAlbumComplete(*album, res.Downloaded+res.Present, res.Failed)
 
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return res, ctx.Err()
 	}
-	if failed.Load() > 0 {
-		return fmt.Errorf("%d of %d files failed to download", failed.Load(), len(album.Files))
+	if res.Failed > 0 {
+		return res, fmt.Errorf("%d of %d files failed to download", res.Failed, len(album.Files))
 	}
-	return nil
+	return res, nil
 }
 
 // paths returns each file's destination, making names unique within the album.

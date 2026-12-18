@@ -162,7 +162,7 @@ Preview what would be downloaded:
 spolia --dry-run 'https://pixeldrain.com/l/<id>'
 ```
 
-Download into the current directory:
+Download into your Downloads folder, under `pixeldrain/<album>/`:
 
 ```bash
 spolia 'https://pixeldrain.com/l/<id>'
@@ -174,12 +174,19 @@ Choose an output directory:
 spolia -o downloads 'https://pawchive.st/patreon/user/11111111'
 ```
 
-Download multiple URLs in one run:
+Download multiple URLs in one run. Different sites download in parallel:
 
 ```bash
 spolia -o downloads \
   'https://pixeldrain.com/l/<id>' \
   'https://filester.si/f/<slug>'
+```
+
+Or keep the links in a file, one per line, with an optional `password=` after
+the URL:
+
+```bash
+spolia -i links.txt
 ```
 
 Use a password for protected albums:
@@ -253,6 +260,7 @@ See [docs/configuration.md](docs/configuration.md) for every config key and cred
 | Document | Contents |
 |---|---|
 | [docs/usage.md](docs/usage.md) | CLI flags, examples, output behavior, and troubleshooting |
+| [docs/json-output.md](docs/json-output.md) | `--format json` lines for scripts |
 | [docs/configuration.md](docs/configuration.md) | Config file reference, environment variables, credential precedence |
 | [docs/sites.md](docs/sites.md) | Supported sites, URL patterns, site-specific notes |
 | [docs/records.md](docs/records.md) | The `.spolia.json` source record written beside each file |

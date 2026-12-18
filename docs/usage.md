@@ -3,6 +3,7 @@
 Technical reference for running `spolia`.
 
 - [CLI flags](#cli-flags)
+- [Several links](#several-links)
 - [Examples](#examples)
 - [Output behavior](#output-behavior)
 - [Resume behavior](#resume-behavior)
@@ -11,20 +12,72 @@ Technical reference for running `spolia`.
 
 ## CLI Flags
 
-`spolia <url>... [flags]`
+`spolia [flags] <url>...`
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
+| `--input`, `-i` | file | none | Read links from a file, one per line; `-` reads stdin. Repeatable. See [Several links](#several-links). |
 | `--output`, `-o` | string | user Downloads directory | Directory where downloads are written. Supports `~`, `$HOME`, environment variables, and `${XDG_DOWNLOAD_DIR}`. |
-| `--concurrency`, `-c` | int | site default | Max concurrent downloads. |
+| `--concurrency`, `-c` | int | site default | Max concurrent downloads per site. |
+| `--max-connections` | int | 8 | Max downloads at once across all sites. Config: `max_connections`. |
 | `--request-delay` | duration | site default | Delay between download requests, for example `500ms`, `2s`, `1m`. |
-| `--password` | string | empty | Password for sites that support password-protected folders. |
+| `--password` | string | empty | Password for every link that does not carry its own `password=` option. |
 | `--no-resume` | bool | false | Ignore existing `.part` files and restart downloads. |
-| `--dry-run` | bool | false | Resolve and print files without downloading. |
+| `--layout` | pattern | see [Output behavior](#output-behavior) | Where files go under the output directory, for every link. |
+| `--no-records` | bool | false | Do not write `.spolia.json` source records. |
+| `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
+| `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
 | `--kemono-thumbnails` | bool | false | Download Kemono/Pawchive thumbnails instead of original attachment files. |
 | `--debug`, `-d` | count | 0 | Enable debug logs on stderr. Stackable. |
 | `--help`, `-h` | bool | false | Show command help. |
 | `--version` | bool | false | Print version, commit, and build date. |
+
+## Several Links
+
+Pass any number of links, from any mix of sites, as arguments, in link files
+with `-i`, or on stdin with `-` (as an argument or as `-i -`):
+
+```bash
+spolia 'https://bunkr.cr/a/<id>' 'https://gofile.io/d/<id>' 'https://kemono.cr/patreon/user/<id>'
+spolia -i links.txt
+grep bunkr notes.txt | spolia -i -
+```
+
+A link file holds one link per line. Blank lines and lines starting with `#`
+are skipped. After the URL a line can carry options as `key=value`:
+
+```text
+# Holiday albums
+https://bunkr.cr/a/<id>
+https://gofile.io/d/<id> password=s3cret
+```
+
+| Option | Meaning |
+|---|---|
+| `password` | Password for this link's album or folder. Overrides `--password`. |
+
+How a run works:
+
+- Each site gets its own queue. Its links run one after another, at the site's
+  own pace and concurrency; different sites download at the same time.
+- `--max-connections` caps the downloads running at once across every site.
+- A link given twice is fetched once. A file that two links share (the same file
+  ID on the same site) is fetched by the first and skipped by the second.
+- One link failing does not stop the others.
+- On a terminal, one status line at the bottom shows the run's progress. Each
+  link prints a line when it is resolved and when it finishes, then a summary
+  closes the run.
+- Ctrl-C stops the run: links that were running are reported as interrupted,
+  links not started yet as not started. `.part` files stay, so the next run
+  resumes them.
+
+Exit codes, as in FSS:
+
+| Code | Meaning |
+|---|---|
+| `0` | Every link finished with all its files present. |
+| `1` | A link failed or left files missing, or the arguments were invalid. |
+| `3` | Interrupted. |
 
 ## Examples
 
@@ -65,6 +118,7 @@ Use a folder password:
 
 ```bash
 spolia --password 'folder-password' 'https://gofile.io/d/<id>'
+echo 'https://gofile.io/d/<id> password=folder-password' | spolia -i -
 ```
 
 Use a Gofile account token through the environment:
@@ -182,7 +236,7 @@ Spolia maps site handler errors into user-facing messages:
 | Error | Meaning | What to try |
 |---|---|---|
 | `album or file not found` | URL does not exist or parser found no files. | Check the URL in a browser. |
-| `authentication required` | Password, token, account, or premium access is needed. | Use `--password` or configure site credentials. |
+| `authentication required` | Password, token, account, or premium access is needed. | Give the link a `password=` option or use `--password`, or configure site credentials. |
 | `rate limited by site` | Site throttled or blocked the current IP/session. | Wait, lower concurrency, increase delay, or use credentials. |
 | `site structure changed` | The handler could not parse the current HTML/API. | Run with `-d` and report the URL shape. |
 

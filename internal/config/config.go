@@ -14,13 +14,14 @@ import (
 )
 
 type Config struct {
-	DownloadDir  string        `yaml:"download_dir"`
-	Concurrency  int           `yaml:"concurrency"`
-	RequestDelay time.Duration `yaml:"request_delay"`
-	NoResume     bool          `yaml:"no_resume"`
-	Layout       LayoutConfig  `yaml:"layout"`
-	Records      bool          `yaml:"records"`
-	Sites        SitesConfig   `yaml:"sites"`
+	DownloadDir    string        `yaml:"download_dir"`
+	Concurrency    int           `yaml:"concurrency"`
+	MaxConnections int           `yaml:"max_connections"`
+	RequestDelay   time.Duration `yaml:"request_delay"`
+	NoResume       bool          `yaml:"no_resume"`
+	Layout         LayoutConfig  `yaml:"layout"`
+	Records        bool          `yaml:"records"`
+	Sites          SitesConfig   `yaml:"sites"`
 
 	// Notices are deprecation warnings for the CLI to print.
 	Notices []string `yaml:"-"`

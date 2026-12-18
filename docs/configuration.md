@@ -48,6 +48,7 @@ sites:
 |---|---|---|---|
 | `download_dir` | string | user Downloads directory | Default output directory. CLI: `--output`. Env: `SPOLIA_DOWNLOAD_DIR`. |
 | `concurrency` | int | site default | Max concurrent downloads. CLI: `--concurrency`. Env: `SPOLIA_CONCURRENCY`. |
+| `max_connections` | int | 8 | Max downloads at once across all sites. CLI: `--max-connections`. |
 | `request_delay` | duration | site default | Delay between download requests. CLI: `--request-delay`. |
 | `no_resume` | bool | false | Disable `.part` resume behavior. CLI: `--no-resume`. |
 | `layout.host` | string | `{site}/{album}/{folder}/{file}` | Where file host downloads go. CLI: `--layout` sets both patterns. See [usage.md](usage.md#output-behavior). |

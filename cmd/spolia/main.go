@@ -1,20 +1,26 @@
-// Command spolia is a CLI downloader for supported file-hosting and gallery sites.
+// Command spolia downloads whole albums from file hosts and archives creator
+// pages. Usage is documented in docs/usage.md.
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/config"
+	"github.com/Anastylosis/Spolia/internal/input"
+	"github.com/Anastylosis/Spolia/internal/run"
 	"github.com/Anastylosis/Spolia/layout"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
@@ -29,165 +35,291 @@ var (
 	date    = "unknown"
 )
 
+// Exit codes match FSS.
+const (
+	exitOK          = 0
+	exitFailure     = 1
+	exitInterrupted = 3
+)
+
+const defaultMaxConnections = 8
+
+// usageError marks invalid input, reported as invalid_args.
+type usageError struct{ error }
+
+type configError struct{ error }
+
 func main() {
+	os.Exit(execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
+
+func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	code := exitOK
+	ran := false
 	rootCmd := &cobra.Command{
-		Use:   "spolia <url>... [flags]",
+		Use:   "spolia [flags] <url>...",
 		Short: "Download whole albums from file hosts and archive creator pages",
-		Args:  cobra.MinimumNArgs(1),
-		RunE:  run,
 		CompletionOptions: cobra.CompletionOptions{
 			HiddenDefaultCmd: true,
 		},
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var err error
+			code, err = download(cmd, args, stdin, stdout, stderr, &ran)
+			return err
+		},
 	}
-
 	rootCmd.Version = version + " (" + commit + ", " + date + ")"
+	rootCmd.SetArgs(args)
+	rootCmd.SetIn(stdin)
+	rootCmd.SetOut(stdout)
+	rootCmd.SetErr(stderr)
 
 	f := rootCmd.Flags()
+	f.StringArrayP("input", "i", nil, "read links from a file, one per line ('-' for stdin); repeatable")
 	f.StringP("output", "o", "", "download directory")
-	f.IntP("concurrency", "c", 0, "max concurrent downloads")
+	f.IntP("concurrency", "c", 0, "max concurrent downloads per site")
+	f.Int("max-connections", 0, fmt.Sprintf("max downloads at once across all sites (default %d)", defaultMaxConnections))
 	f.String("request-delay", "", "delay between requests (e.g. 5s)")
-	f.String("password", "", "album password")
+	f.String("password", "", "password for links that do not carry their own")
 	f.Bool("no-resume", false, "don't resume partial downloads")
 	f.String("layout", "", "where files go under the output directory, e.g. '{site}/{album}/{file}'")
 	f.Bool("no-records", false, "don't write a .spolia.json source record beside each file")
-	f.Bool("dry-run", false, "list files without downloading")
+	f.Bool("dry-run", false, "list files and where they would go, without downloading")
+	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
 	f.Bool("kemono-thumbnails", false, "download Kemono thumbnails instead of original attachment files")
 	f.CountP("debug", "d", "debug output to stderr (repeat for more)")
 
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		if !ran {
+			code = exitFailure
+			if v, _ := f.GetString("format"); v == "json" || wantsJSON(args) {
+				writeJSONError(stdout, err)
+			}
+		}
+		_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
 	}
+	return code
 }
 
-func run(cmd *cobra.Command, args []string) error {
-	verbosity, _ := cmd.Flags().GetCount("debug")
-	if verbosity > 0 {
-		log.SetOutput(os.Stderr)
+// wantsJSON finds --format json in raw arguments, for errors cobra raises
+// before flags are parsed.
+func wantsJSON(args []string) bool {
+	for i, a := range args {
+		if a == "--format=json" || (a == "--format" && i+1 < len(args) && args[i+1] == "json") {
+			return true
+		}
+	}
+	return false
+}
+
+func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr io.Writer, ran *bool) (int, error) {
+	flags := cmd.Flags()
+	format, _ := flags.GetString("format")
+	if format != "text" && format != "json" {
+		return exitFailure, usageError{fmt.Errorf("--format must be text or json, not %q", format)}
+	}
+
+	if verbosity, _ := flags.GetCount("debug"); verbosity > 0 {
+		log.SetOutput(stderr)
 		log.SetFlags(log.Ltime)
 	} else {
-		log.SetOutput(nopWriter{})
+		log.SetOutput(io.Discard)
 	}
 
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("load config: %w", err)
+		return exitFailure, configError{fmt.Errorf("load config: %w", err)}
 	}
 	for _, n := range cfg.Notices {
-		fmt.Fprintln(os.Stderr, "Notice:", n)
+		_, _ = fmt.Fprintln(stderr, "Notice:", n)
+	}
+	if err := applyFlags(cmd, cfg); err != nil {
+		return exitFailure, usageError{err}
+	}
+	lay := layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator}
+	if err := lay.Validate(); err != nil {
+		return exitFailure, usageError{err}
 	}
 
-	if v, _ := cmd.Flags().GetString("output"); v != "" {
+	links, err := readLinks(cmd, args, stdin)
+	if err != nil {
+		return exitFailure, usageError{err}
+	}
+	if len(links) == 0 {
+		return exitFailure, usageError{errors.New("no links given: pass URLs as arguments or with -i FILE")}
+	}
+	links, repeated := input.Dedupe(links)
+	if repeated > 0 {
+		_, _ = fmt.Fprintf(stderr, "Skipping %d repeated link(s).\n", repeated)
+	}
+
+	configureSites(cmd, cfg)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	dryRun, _ := flags.GetBool("dry-run")
+	disp := newDisplay(stderr, isTerminal(stderr) && format == "text", dryRun, cfg.DownloadDir)
+	if format == "json" {
+		disp.json = newJSONWriter(stdout, cfg.DownloadDir)
+	}
+
+	maxConns, _ := flags.GetInt("max-connections")
+	if maxConns <= 0 {
+		maxConns = cfg.MaxConnections
+	}
+	if maxConns <= 0 {
+		maxConns = defaultMaxConnections
+	}
+
+	r := &run.Runner{
+		Engine: engine.Engine{
+			OutputDir:     cfg.DownloadDir,
+			Concurrency:   cfg.Concurrency,
+			DownloadDelay: cfg.RequestDelay,
+			Retry:         cliRetryPolicy(),
+			HTTPClient:    cliHTTPClient(),
+			NoResume:      cfg.NoResume,
+			Layout:        lay,
+			Records:       cfg.Records,
+		},
+		MaxConnections: maxConns,
+		DryRun:         dryRun,
+		Events:         disp,
+	}
+	*ran = true
+	disp.start(len(links))
+	results := r.Run(ctx, links)
+	disp.finish(results)
+
+	return exitCode(results), runError(results)
+}
+
+func applyFlags(cmd *cobra.Command, cfg *config.Config) error {
+	flags := cmd.Flags()
+	if v, _ := flags.GetString("output"); v != "" {
 		cfg.DownloadDir = config.ExpandPath(v)
 	}
-	if v, _ := cmd.Flags().GetInt("concurrency"); v > 0 {
+	if v, _ := flags.GetInt("concurrency"); v > 0 {
 		cfg.Concurrency = v
 	}
-	if v, _ := cmd.Flags().GetString("request-delay"); v != "" {
+	if v, _ := flags.GetString("request-delay"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
 			return fmt.Errorf("invalid --request-delay: %w", err)
 		}
 		cfg.RequestDelay = d
 	}
-	if v, _ := cmd.Flags().GetBool("no-resume"); v {
+	if v, _ := flags.GetBool("no-resume"); v {
 		cfg.NoResume = true
 	}
-	if v, _ := cmd.Flags().GetString("layout"); v != "" {
+	if v, _ := flags.GetString("layout"); v != "" {
 		cfg.Layout = config.LayoutConfig{Host: v, Creator: v}
 	}
-	if v, _ := cmd.Flags().GetBool("no-records"); v {
+	if v, _ := flags.GetBool("no-records"); v {
 		cfg.Records = false
-	}
-	if err := (layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator}).Validate(); err != nil {
-		return err
-	}
-
-	password, _ := cmd.Flags().GetString("password")
-	dryRun, _ := cmd.Flags().GetBool("dry-run")
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-
-	var errs []error
-	for _, url := range args {
-		if ctx.Err() != nil {
-			break
-		}
-		kemonoThumbnails, _ := cmd.Flags().GetBool("kemono-thumbnails")
-		if err := processURL(ctx, cfg, url, password, dryRun, kemonoThumbnails); err != nil {
-			fmt.Fprintf(os.Stderr, "Error [%s]: %v\n", url, err)
-			errs = append(errs, err)
-		}
-	}
-
-	if len(errs) == 1 {
-		return errs[0]
-	}
-	if len(errs) > 1 {
-		return fmt.Errorf("%d of %d URLs failed", len(errs), len(args))
 	}
 	return nil
 }
 
-func processURL(ctx context.Context, cfg *config.Config, url, password string, dryRun bool, kemonoThumbnails bool) error {
-	s := site.Match(url)
-	if s == nil {
-		return fmt.Errorf("no site handler matches URL: %s", url)
-	}
-	applySiteConfig(s, cfg)
-	if k, ok := s.(*sitekemono.Kemono); ok && kemonoThumbnails {
-		k.UseThumbnails = true
-		log.Printf("kemono thumbnail mode enabled")
-	}
-	log.Printf("matched site: %s", s.Name())
+func readLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link, error) {
+	password, _ := cmd.Flags().GetString("password")
+	files, _ := cmd.Flags().GetStringArray("input")
 
-	log.Printf("resolving: %s", url)
-	album, err := s.Resolve(ctx, url, site.Options{Password: password})
-	if err != nil {
-		return mapSiteError(err)
-	}
-	if album.URL == "" {
-		album.URL = url
-	}
-
-	label := album.Name
-	if label == "" {
-		label = album.Files[0].Name
-	}
-	fmt.Fprintf(os.Stderr, "%s (%d files)\n", label, len(album.Files))
-
-	if dryRun {
-		return printFileTable(album)
-	}
-
-	progress := newProgressReporter(album)
-	defer progress.Close()
-
-	e := &engine.Engine{
-		OutputDir:     cfg.DownloadDir,
-		Concurrency:   cfg.Concurrency,
-		DownloadDelay: cfg.RequestDelay,
-		Retry:         cliRetryPolicy(),
-		Progress:      progress,
-		HTTPClient:    cliHTTPClient(),
-		NoResume:      cfg.NoResume,
-		Layout:        layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator},
-		Records:       cfg.Records,
+	var links []input.Link
+	stdinUsed := false
+	readFrom := func(name string) error {
+		var r io.Reader
+		if name == "-" {
+			if stdinUsed {
+				return errors.New("stdin ('-') given more than once")
+			}
+			stdinUsed = true
+			r, name = stdin, "stdin"
+		} else {
+			fh, err := os.Open(name)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = fh.Close() }()
+			r = fh
+		}
+		got, err := input.Parse(r, name)
+		if err != nil {
+			return err
+		}
+		links = append(links, got...)
+		return nil
 	}
 
-	return e.Download(ctx, s, album)
+	for _, f := range files {
+		if err := readFrom(f); err != nil {
+			return nil, err
+		}
+	}
+	for i, a := range args {
+		if a == "-" {
+			if err := readFrom("-"); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		links = append(links, input.Link{URL: a, From: fmt.Sprintf("argument %d", i+1)})
+	}
+	for i := range links {
+		if links[i].Options.Password == "" {
+			links[i].Options.Password = password
+		}
+	}
+	return links, nil
 }
 
-func applySiteConfig(s site.Site, cfg *config.Config) {
-	if cfg == nil {
-		return
+// configureSites applies config to the shared handler instances.
+func configureSites(cmd *cobra.Command, cfg *config.Config) {
+	thumbs, _ := cmd.Flags().GetBool("kemono-thumbnails")
+	for _, s := range site.List() {
+		switch h := s.(type) {
+		case *sitegofile.Gofile:
+			h.SetAccountToken(cfg.Sites.Gofile.AccountToken)
+		case *sitekemono.Kemono:
+			if thumbs {
+				h.UseThumbnails = true
+			}
+		}
 	}
-	if g, ok := s.(*sitegofile.Gofile); ok {
-		g.SetAccountToken(cfg.Sites.Gofile.AccountToken)
+}
+
+func exitCode(results []*run.LinkResult) int {
+	code := exitOK
+	for _, r := range results {
+		switch r.Status {
+		case run.Interrupted, run.Skipped:
+			return exitInterrupted
+		case run.Done:
+		default:
+			code = exitFailure
+		}
 	}
+	return code
+}
+
+func runError(results []*run.LinkResult) error {
+	failed := 0
+	for _, r := range results {
+		switch r.Status {
+		case run.Interrupted, run.Skipped:
+			return errors.New("interrupted")
+		case run.Done:
+		default:
+			failed++
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d of %d links did not finish", failed, len(results))
+	}
+	return nil
 }
 
 func cliRetryPolicy() engine.RetryPolicy {
@@ -214,54 +346,3 @@ func cliHTTPClient() *http.Client {
 		},
 	}
 }
-
-func printFileTable(album *site.Album) error {
-	var totalSize int64
-	for _, f := range album.Files {
-		size := "unknown"
-		if f.Size > 0 {
-			size = formatSize(f.Size)
-			totalSize += f.Size
-		}
-		fmt.Fprintf(os.Stderr, "  %-60s %s\n", f.Name, size)
-	}
-	if totalSize > 0 {
-		fmt.Fprintf(os.Stderr, "\nTotal: %s\n", formatSize(totalSize))
-	}
-	return nil
-}
-
-func formatSize(b int64) string {
-	const (
-		kB = 1024
-		mB = 1024 * kB
-		gB = 1024 * mB
-	)
-	switch {
-	case b >= gB:
-		return fmt.Sprintf("%.2f GB", float64(b)/float64(gB))
-	case b >= mB:
-		return fmt.Sprintf("%.2f MB", float64(b)/float64(mB))
-	case b >= kB:
-		return fmt.Sprintf("%.1f KB", float64(b)/float64(kB))
-	default:
-		return fmt.Sprintf("%d B", b)
-	}
-}
-
-func mapSiteError(err error) error {
-	switch {
-	case site.IsNotFound(err):
-		return fmt.Errorf("album or file not found — check the URL")
-	case site.IsAuthRequired(err):
-		return fmt.Errorf("authentication required — try --password for protected albums or configure site credentials: %w", err)
-	case site.IsRateLimited(err):
-		return fmt.Errorf("rate limited by site — try again later")
-	default:
-		return err
-	}
-}
-
-type nopWriter struct{}
-
-func (nopWriter) Write(p []byte) (int, error) { return len(p), nil }

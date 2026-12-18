@@ -12,10 +12,12 @@ import (
 	"github.com/Anastylosis/Spolia/site"
 )
 
-func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, destPath string) error {
+// downloadFile reports whether the file was already complete and how many
+// bytes this call wrote.
+func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, destPath string) (bool, int64, error) {
 	partPath := destPath + ".part"
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
-		return fmt.Errorf("create output directory: %w", err)
+		return false, 0, fmt.Errorf("create output directory: %w", err)
 	}
 
 	if info, err := os.Stat(destPath); err == nil {
@@ -24,8 +26,12 @@ func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, 
 			e.progress().OnFileStart(file)
 			e.progress().OnFileProgress(file, info.Size(), file.Size)
 			e.progress().OnFileComplete(file, nil)
-			return nil
+			return true, 0, nil
 		}
+	}
+	var before int64
+	if info, err := os.Stat(partPath); err == nil && !e.NoResume {
+		before = info.Size()
 	}
 
 	e.progress().OnFileStart(file)
@@ -41,7 +47,14 @@ func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, 
 	}
 
 	e.progress().OnFileComplete(file, err)
-	return err
+	if err != nil {
+		return false, 0, err
+	}
+	var n int64
+	if info, statErr := os.Stat(destPath); statErr == nil {
+		n = max(info.Size()-before, 0)
+	}
+	return false, n, nil
 }
 
 func (e *Engine) doDownload(ctx context.Context, s site.Site, file site.File, destPath, partPath string) error {

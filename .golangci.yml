@@ -58,12 +58,6 @@ linters:
         text: '^(exported|package-comments):'
 
       # temporary: file has uncommitted maintainer edits, revisit
-      - path: cmd/spolia/progress\.go
-        linters:
-          - revive
-        text: '^(redefines-builtin-id|unused-parameter):'
-
-      # temporary: file has uncommitted maintainer edits, revisit
       - path: engine/download\.go
         linters:
           - revive
