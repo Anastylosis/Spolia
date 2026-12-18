@@ -88,7 +88,7 @@ func TestResolveAlbum(t *testing.T) {
 	defer ts.Close()
 
 	b := &Bunkr{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := b.Resolve(context.Background(), "https://bunkr.cr/a/Z64Hzaqy", "")
+	album, err := b.Resolve(context.Background(), "https://bunkr.cr/a/Z64Hzaqy", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestResolveAlbumDecodesDoubleEncodedTitle(t *testing.T) {
 	defer ts.Close()
 
 	b := &Bunkr{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := b.Resolve(context.Background(), "https://bunkr.cr/a/abc", "")
+	album, err := b.Resolve(context.Background(), "https://bunkr.cr/a/abc", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestResolveAlbum_Empty(t *testing.T) {
 	defer ts.Close()
 
 	b := &Bunkr{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := b.Resolve(context.Background(), "https://bunkr.cr/a/empty", "")
+	_, err := b.Resolve(context.Background(), "https://bunkr.cr/a/empty", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -169,7 +169,7 @@ func TestResolveFile(t *testing.T) {
 	defer ts.Close()
 
 	b := &Bunkr{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := b.Resolve(context.Background(), "https://bunkr.cr/f/ukoESVUMmJ0Fd", "")
+	album, err := b.Resolve(context.Background(), "https://bunkr.cr/f/ukoESVUMmJ0Fd", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -196,12 +196,12 @@ func TestDownloadRequest(t *testing.T) {
 		BaseURL:    "https://bunkr.cr",
 		BridgeURL:  ts.URL + "/api/_001_v2",
 		SignURL:    ts.URL + "/sign",
-		slugs:      map[string]string{"57087394": "ukoESVUMmJ0Fd"},
 	}
 	req, err := b.DownloadRequest(context.Background(), site.File{
 		ID:   "57087394",
 		Name: "34.mp4",
 		Size: 431905062,
+		Ref:  "ukoESVUMmJ0Fd",
 	})
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)
@@ -253,14 +253,14 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	b := &Bunkr{}
-	if b.DefaultConcurrency() != 2 {
-		t.Errorf("DefaultConcurrency() = %d, want 2", b.DefaultConcurrency())
+	if b.Limits().Concurrency != 2 {
+		t.Errorf("Limits().Concurrency = %d, want 2", b.Limits().Concurrency)
 	}
-	if b.DefaultResolveDelay() != 5*1e9 {
-		t.Errorf("DefaultResolveDelay() = %v, want 5s", b.DefaultResolveDelay())
+	if b.Limits().ResolveDelay != 5*1e9 {
+		t.Errorf("Limits().ResolveDelay = %v, want 5s", b.Limits().ResolveDelay)
 	}
-	if b.DefaultDownloadDelay() != 2*1e9 {
-		t.Errorf("DefaultDownloadDelay() = %v, want 2s", b.DefaultDownloadDelay())
+	if b.Limits().DownloadDelay != 2*1e9 {
+		t.Errorf("Limits().DownloadDelay = %v, want 2s", b.Limits().DownloadDelay)
 	}
 }
 

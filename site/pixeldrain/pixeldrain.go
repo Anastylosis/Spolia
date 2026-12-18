@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"time"
 
 	"github.com/Anastylosis/Spolia/site"
 )
@@ -31,7 +30,7 @@ func (p *Pixeldrain) Match(url string) bool {
 	return listPattern.MatchString(url) || filePattern.MatchString(url)
 }
 
-func (p *Pixeldrain) Resolve(ctx context.Context, url string, _ string) (*site.Album, error) {
+func (p *Pixeldrain) Resolve(ctx context.Context, url string, _ site.Options) (*site.Album, error) {
 	if m := listPattern.FindStringSubmatch(url); m != nil {
 		return p.resolveList(ctx, m[1])
 	}
@@ -129,9 +128,9 @@ func (p *Pixeldrain) DownloadRequest(_ context.Context, file site.File) (*site.D
 	}, nil
 }
 
-func (p *Pixeldrain) DefaultConcurrency() int             { return 5 }
-func (p *Pixeldrain) DefaultResolveDelay() time.Duration  { return 0 }
-func (p *Pixeldrain) DefaultDownloadDelay() time.Duration { return 0 }
+func (p *Pixeldrain) Limits() site.Limits {
+	return site.Limits{Concurrency: 5, ResolveDelay: 0, DownloadDelay: 0}
+}
 
 func (p *Pixeldrain) httpClient() *http.Client {
 	if p.HTTPClient != nil {

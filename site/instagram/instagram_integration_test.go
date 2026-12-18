@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const testProfileURL = "https://www.instagram.com/salmahayek/"
@@ -15,7 +17,7 @@ func TestIntegration_Resolve(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	album, err := i.Resolve(ctx, testProfileURL, "")
+	album, err := i.Resolve(ctx, testProfileURL, site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

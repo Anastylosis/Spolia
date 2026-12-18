@@ -52,12 +52,14 @@ type mockSite struct {
 	dlReqErr      error
 }
 
-func (m *mockSite) Name() string                                                 { return "mock" }
-func (m *mockSite) Match(string) bool                                            { return true }
-func (m *mockSite) Resolve(context.Context, string, string) (*site.Album, error) { return nil, nil }
-func (m *mockSite) DefaultConcurrency() int                                      { return m.concurrency }
-func (m *mockSite) DefaultResolveDelay() time.Duration                           { return 0 }
-func (m *mockSite) DefaultDownloadDelay() time.Duration                          { return m.downloadDelay }
+func (m *mockSite) Name() string      { return "mock" }
+func (m *mockSite) Match(string) bool { return true }
+func (m *mockSite) Resolve(context.Context, string, site.Options) (*site.Album, error) {
+	return nil, nil
+}
+func (m *mockSite) Limits() site.Limits {
+	return site.Limits{Concurrency: m.concurrency, DownloadDelay: m.downloadDelay}
+}
 
 func (m *mockSite) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {
 	if m.dlReqErr != nil {

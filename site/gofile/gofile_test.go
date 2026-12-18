@@ -64,7 +64,6 @@ func newTestGofile(ts *httptest.Server) *Gofile {
 		HTTPClient:   ts.Client(),
 		APIURL:       ts.URL,
 		accountToken: "test-token",
-		links:        make(map[string]string),
 	}
 }
 
@@ -99,7 +98,7 @@ func TestResolve_Folder(t *testing.T) {
 	defer ts.Close()
 
 	g := newTestGofile(ts)
-	album, err := g.Resolve(context.Background(), "https://gofile.io/d/testfolder", "")
+	album, err := g.Resolve(context.Background(), "https://gofile.io/d/testfolder", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -111,12 +110,16 @@ func TestResolve_Folder(t *testing.T) {
 		t.Fatalf("len(files) = %d, want 2", len(album.Files))
 	}
 
-	// Check links were stored
-	g.mu.Lock()
-	if g.links["f1"] == "" || g.links["f2"] == "" {
-		t.Error("download links should be stored")
+	if album.Files[0].Ref == "" || album.Files[1].Ref == "" {
+		t.Error("download links should be carried on the files")
 	}
-	g.mu.Unlock()
+	folders := map[string]string{}
+	for _, f := range album.Files {
+		folders[f.ID] = f.Folder
+	}
+	if folders["f1"] != "" || folders["f2"] != "Nested" {
+		t.Errorf("folders = %v, want f1 at the top and f2 in Nested", folders)
+	}
 }
 
 func TestResolve_NotFound(t *testing.T) {
@@ -128,7 +131,7 @@ func TestResolve_NotFound(t *testing.T) {
 	defer ts.Close()
 
 	g := newTestGofile(ts)
-	_, err := g.Resolve(context.Background(), "https://gofile.io/d/missing", "")
+	_, err := g.Resolve(context.Background(), "https://gofile.io/d/missing", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -146,7 +149,7 @@ func TestResolve_PasswordRequired(t *testing.T) {
 	defer ts.Close()
 
 	g := newTestGofile(ts)
-	_, err := g.Resolve(context.Background(), "https://gofile.io/d/locked", "")
+	_, err := g.Resolve(context.Background(), "https://gofile.io/d/locked", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -188,7 +191,7 @@ func TestResolve_WithPassword(t *testing.T) {
 	defer ts.Close()
 
 	g := newTestGofile(ts)
-	album, err := g.Resolve(context.Background(), "https://gofile.io/d/locked", "mypassword")
+	album, err := g.Resolve(context.Background(), "https://gofile.io/d/locked", site.Options{Password: "mypassword"})
 	if err != nil {
 		t.Fatalf("Resolve with password: %v", err)
 	}
@@ -204,7 +207,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	g := newTestGofile(ts)
-	_, err := g.Resolve(context.Background(), "https://gofile.io/d/limited", "")
+	_, err := g.Resolve(context.Background(), "https://gofile.io/d/limited", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -222,7 +225,7 @@ func TestResolve_NotPremiumIsAuthRequired(t *testing.T) {
 	defer ts.Close()
 
 	g := newTestGofile(ts)
-	_, err := g.Resolve(context.Background(), "https://gofile.io/d/premium", "")
+	_, err := g.Resolve(context.Background(), "https://gofile.io/d/premium", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -233,7 +236,7 @@ func TestResolve_NotPremiumIsAuthRequired(t *testing.T) {
 
 func TestResolve_BadURL(t *testing.T) {
 	g := &Gofile{}
-	_, err := g.Resolve(context.Background(), "https://other.com/nope", "")
+	_, err := g.Resolve(context.Background(), "https://other.com/nope", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for non-matching URL")
 	}
@@ -242,10 +245,9 @@ func TestResolve_BadURL(t *testing.T) {
 func TestDownloadRequest(t *testing.T) {
 	g := &Gofile{
 		accountToken: "mytoken",
-		links:        map[string]string{"f1": "https://store1.gofile.io/download/f1/test.txt"},
 	}
 
-	req, err := g.DownloadRequest(context.Background(), site.File{ID: "f1", Name: "test.txt", Size: 100})
+	req, err := g.DownloadRequest(context.Background(), site.File{ID: "f1", Name: "test.txt", Size: 100, Ref: "https://store1.gofile.io/download/f1/test.txt"})
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)
 	}
@@ -264,7 +266,6 @@ func TestDownloadRequest(t *testing.T) {
 func TestDownloadRequest_NoLink(t *testing.T) {
 	g := &Gofile{
 		accountToken: "mytoken",
-		links:        make(map[string]string),
 	}
 
 	_, err := g.DownloadRequest(context.Background(), site.File{ID: "missing", Name: "x"})
@@ -332,13 +333,13 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	g := &Gofile{}
-	if g.DefaultConcurrency() != 2 {
-		t.Errorf("DefaultConcurrency() = %d, want 2", g.DefaultConcurrency())
+	if g.Limits().Concurrency != 2 {
+		t.Errorf("Limits().Concurrency = %d, want 2", g.Limits().Concurrency)
 	}
-	if g.DefaultResolveDelay() != 10*time.Second {
-		t.Errorf("DefaultResolveDelay() = %v, want 10s", g.DefaultResolveDelay())
+	if g.Limits().ResolveDelay != 10*time.Second {
+		t.Errorf("Limits().ResolveDelay = %v, want 10s", g.Limits().ResolveDelay)
 	}
-	if g.DefaultDownloadDelay() != 10*time.Second {
-		t.Errorf("DefaultDownloadDelay() = %v, want 10s", g.DefaultDownloadDelay())
+	if g.Limits().DownloadDelay != 10*time.Second {
+		t.Errorf("Limits().DownloadDelay = %v, want 10s", g.Limits().DownloadDelay)
 	}
 }

@@ -57,7 +57,7 @@ func (c *CoomerFans) Match(rawURL string) bool {
 	return parseCreatorURL(rawURL) != nil || parsePostURL(rawURL) != nil
 }
 
-func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	if post := parsePostURL(rawURL); post != nil {
 		return c.resolvePost(ctx, post, rawURL)
 	}
@@ -70,6 +70,8 @@ func (c *CoomerFans) Resolve(ctx context.Context, rawURL string, _ string) (*sit
 	album := &site.Album{
 		ID:   creator.service + "-" + creator.creatorID,
 		Name: "coomerfans-" + creator.service + "-" + creator.name,
+		URL:  rawURL,
+		Kind: site.KindCreator,
 	}
 
 	seenPosts := make(map[string]struct{})
@@ -125,6 +127,8 @@ func (c *CoomerFans) resolvePost(ctx context.Context, post *postRef, rawURL stri
 		ID:        post.id,
 		Name:      "coomerfans-" + post.service + "-" + post.id,
 		Files:     files,
+		URL:       rawURL,
+		Kind:      site.KindCreator,
 		PostLinks: []string{rawURL},
 	}, nil
 }
@@ -176,6 +180,14 @@ func (c *CoomerFans) parsePostPage(ctx context.Context, pageURL string, ref post
 		date = ref.date
 	}
 
+	meta := &site.Post{ID: ref.id, Title: title, URL: ref.url}
+	if meta.URL == "" {
+		meta.URL = pageURL
+	}
+	if t, err := time.Parse("2006-01-02", date); err == nil {
+		meta.Date = t
+	}
+
 	var files []site.File
 	seen := make(map[string]struct{})
 	for _, media := range extractMedia(doc) {
@@ -190,6 +202,8 @@ func (c *CoomerFans) parsePostPage(ctx context.Context, pageURL string, ref post
 			ID:   media.url,
 			Name: name,
 			Size: -1,
+			URL:  meta.URL,
+			Post: meta,
 		})
 	}
 
@@ -362,9 +376,9 @@ func (c *CoomerFans) DownloadRequest(_ context.Context, file site.File) (*site.D
 	}, nil
 }
 
-func (c *CoomerFans) DefaultConcurrency() int             { return 3 }
-func (c *CoomerFans) DefaultResolveDelay() time.Duration  { return time.Second }
-func (c *CoomerFans) DefaultDownloadDelay() time.Duration { return 500 * time.Millisecond }
+func (c *CoomerFans) Limits() site.Limits {
+	return site.Limits{Concurrency: 3, ResolveDelay: time.Second, DownloadDelay: 500 * time.Millisecond}
+}
 
 func (c *CoomerFans) httpClient() *http.Client {
 	if c.HTTPClient != nil {

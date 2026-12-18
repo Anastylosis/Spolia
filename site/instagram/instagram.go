@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
@@ -34,9 +33,6 @@ func init() { site.Register(&Instagram{}) }
 type Instagram struct {
 	HTTPClient *http.Client
 	BaseURL    string
-
-	mu    sync.Mutex
-	links map[string]string
 }
 
 func (i *Instagram) Name() string { return "instagram" }
@@ -45,7 +41,7 @@ func (i *Instagram) Match(rawURL string) bool {
 	return parseProfileURL(rawURL) != "" || parseReelURL(rawURL) != ""
 }
 
-func (i *Instagram) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (i *Instagram) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	if shortcode := parseReelURL(rawURL); shortcode != "" {
 		return i.resolveReel(ctx, shortcode)
 	}
@@ -73,11 +69,11 @@ func (i *Instagram) resolveProfile(ctx context.Context, username string) (*site.
 		username = user.Username
 	}
 
-	i.resetLinks()
-
 	album := &site.Album{
 		ID:   user.ID,
 		Name: username,
+		URL:  i.baseURL() + "/" + username + "/",
+		Kind: site.KindCreator,
 	}
 	dateCounts := make(map[string]int)
 	seenPosts := make(map[string]struct{})
@@ -124,11 +120,11 @@ func (i *Instagram) resolveReel(ctx context.Context, shortcode string) (*site.Al
 		username = user.Username
 	}
 
-	i.resetLinks()
-
 	album := &site.Album{
 		ID:   user.ID,
 		Name: username,
+		URL:  i.baseURL() + "/" + username + "/",
+		Kind: site.KindCreator,
 	}
 	dateCounts := make(map[string]int)
 	seenPosts := make(map[string]struct{})
@@ -185,8 +181,13 @@ func (i *Instagram) addPost(album *site.Album, post mediaNode, dateCounts map[st
 	if shortcode == "" {
 		shortcode = shortcodeFallback
 	}
+	meta := &site.Post{ID: postID}
+	if ts := post.timestamp(); ts > 0 {
+		meta.Date = time.Unix(ts, 0).UTC()
+	}
 	if shortcode != "" {
-		album.PostLinks = append(album.PostLinks, i.baseURL()+linkPath+shortcode+"/")
+		meta.URL = i.baseURL() + linkPath + shortcode + "/"
+		album.PostLinks = append(album.PostLinks, meta.URL)
 	}
 
 	date := postDate(post.timestamp())
@@ -201,22 +202,15 @@ func (i *Instagram) addPost(album *site.Album, post mediaNode, dateCounts map[st
 		id := postID + ":" + item.mediaID(strconv.Itoa(index+1))
 		name := fileName(date, nameMarker, dateCounts[date], ext)
 
-		i.mu.Lock()
-		i.links[id] = link
-		i.mu.Unlock()
-
 		album.Files = append(album.Files, site.File{
 			ID:   id,
 			Name: name,
 			Size: -1,
+			URL:  meta.URL,
+			Post: meta,
+			Ref:  link,
 		})
 	}
-}
-
-func (i *Instagram) resetLinks() {
-	i.mu.Lock()
-	i.links = make(map[string]string)
-	i.mu.Unlock()
 }
 
 func (i *Instagram) fetchProfile(ctx context.Context, username string) (*profileResponse, error) {
@@ -378,9 +372,7 @@ func (i *Instagram) getText(ctx context.Context, pageURL string) (string, error)
 }
 
 func (i *Instagram) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {
-	i.mu.Lock()
-	link := i.links[file.ID]
-	i.mu.Unlock()
+	link := file.Ref
 	if link == "" {
 		return nil, fmt.Errorf("instagram: no download link for %s", file.ID)
 	}
@@ -393,9 +385,9 @@ func (i *Instagram) DownloadRequest(_ context.Context, file site.File) (*site.Do
 	}, nil
 }
 
-func (i *Instagram) DefaultConcurrency() int             { return 2 }
-func (i *Instagram) DefaultResolveDelay() time.Duration  { return 2 * time.Second }
-func (i *Instagram) DefaultDownloadDelay() time.Duration { return 2 * time.Second }
+func (i *Instagram) Limits() site.Limits {
+	return site.Limits{Concurrency: 2, ResolveDelay: 2 * time.Second, DownloadDelay: 2 * time.Second}
+}
 
 func (i *Instagram) httpClient() *http.Client {
 	if i.HTTPClient != nil {

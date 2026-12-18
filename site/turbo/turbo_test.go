@@ -57,7 +57,7 @@ func TestResolveAlbum(t *testing.T) {
 	defer ts.Close()
 
 	tr := &Turbo{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := tr.Resolve(context.Background(), "https://turbo.cr/a/testalbum", "")
+	album, err := tr.Resolve(context.Background(), "https://turbo.cr/a/testalbum", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestResolveAlbum_Empty(t *testing.T) {
 	defer ts.Close()
 
 	tr := &Turbo{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := tr.Resolve(context.Background(), "https://turbo.cr/a/empty", "")
+	_, err := tr.Resolve(context.Background(), "https://turbo.cr/a/empty", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -105,7 +105,7 @@ func TestResolveAlbum_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	tr := &Turbo{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := tr.Resolve(context.Background(), "https://turbo.cr/a/limited", "")
+	_, err := tr.Resolve(context.Background(), "https://turbo.cr/a/limited", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -124,7 +124,7 @@ func TestResolveFile(t *testing.T) {
 	defer ts.Close()
 
 	tr := &Turbo{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := tr.Resolve(context.Background(), "https://turbo.cr/d/f1", "")
+	album, err := tr.Resolve(context.Background(), "https://turbo.cr/d/f1", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -199,14 +199,14 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	tr := &Turbo{}
-	if tr.DefaultConcurrency() != 2 {
-		t.Errorf("DefaultConcurrency() = %d, want 2", tr.DefaultConcurrency())
+	if tr.Limits().Concurrency != 2 {
+		t.Errorf("Limits().Concurrency = %d, want 2", tr.Limits().Concurrency)
 	}
-	if tr.DefaultResolveDelay() != 5*1e9 {
-		t.Errorf("DefaultResolveDelay() = %v, want 5s", tr.DefaultResolveDelay())
+	if tr.Limits().ResolveDelay != 5*1e9 {
+		t.Errorf("Limits().ResolveDelay = %v, want 5s", tr.Limits().ResolveDelay)
 	}
-	if tr.DefaultDownloadDelay() != 2*1e9 {
-		t.Errorf("DefaultDownloadDelay() = %v, want 2s", tr.DefaultDownloadDelay())
+	if tr.Limits().DownloadDelay != 2*1e9 {
+		t.Errorf("Limits().DownloadDelay = %v, want 2s", tr.Limits().DownloadDelay)
 	}
 }
 

@@ -33,7 +33,7 @@ func (c *Cyberdrop) Match(rawURL string) bool {
 	return ok
 }
 
-func (c *Cyberdrop) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (c *Cyberdrop) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	slug, ok := parseFileSlug(rawURL)
 	if !ok {
 		return nil, fmt.Errorf("cyberdrop: %w: %s", site.ErrNotFound, rawURL)
@@ -158,9 +158,9 @@ func parseFileSlug(rawURL string) (string, bool) {
 	return slug, true
 }
 
-func (c *Cyberdrop) DefaultConcurrency() int             { return 3 }
-func (c *Cyberdrop) DefaultResolveDelay() time.Duration  { return 0 }
-func (c *Cyberdrop) DefaultDownloadDelay() time.Duration { return time.Second }
+func (c *Cyberdrop) Limits() site.Limits {
+	return site.Limits{Concurrency: 3, ResolveDelay: 0, DownloadDelay: time.Second}
+}
 
 func (c *Cyberdrop) httpClient() *http.Client {
 	if c.HTTPClient != nil {

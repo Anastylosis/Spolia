@@ -21,7 +21,7 @@ func TestIntegration_Resolve(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	album, err := g.Resolve(ctx, testAlbumURL, "")
+	album, err := g.Resolve(ctx, testAlbumURL, site.Options{})
 	if err != nil {
 		if site.IsAuthRequired(err) {
 			t.Skipf("Gofile requires a valid account token for this content: %v", err)
@@ -49,12 +49,9 @@ func TestIntegration_Resolve(t *testing.T) {
 		t.Logf("  %s (%d bytes)", file.Name, file.Size)
 	}
 
-	// Verify download links are populated
-	g.mu.Lock()
 	for _, file := range album.Files {
-		if g.links[file.ID] == "" {
+		if file.Ref == "" {
 			t.Errorf("no download link for %s", file.Name)
 		}
 	}
-	g.mu.Unlock()
 }

@@ -103,7 +103,7 @@ func TestResolve_UserWithPagination(t *testing.T) {
 	defer ts.Close()
 
 	r := &Redgifs{HTTPClient: ts.Client(), BaseURL: ts.URL, APIBaseURL: ts.URL}
-	album, err := r.Resolve(context.Background(), "https://www.redgifs.com/users/sweetiefox", "")
+	album, err := r.Resolve(context.Background(), "https://www.redgifs.com/users/sweetiefox", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -123,8 +123,8 @@ func TestResolve_UserWithPagination(t *testing.T) {
 	if len(album.Files) != 2 {
 		t.Fatalf("len(files) = %d, want 2", len(album.Files))
 	}
-	if album.Files[0].ID != "https://media.redgifs.com/Firstgif.mp4" {
-		t.Errorf("first download URL = %q", album.Files[0].ID)
+	if album.Files[0].Ref != "https://media.redgifs.com/Firstgif.mp4" {
+		t.Errorf("first download URL = %q", album.Files[0].Ref)
 	}
 	if album.Files[0].Name != "20240102_sweetiefox_firstgif.mp4" {
 		t.Errorf("first file name = %q", album.Files[0].Name)
@@ -164,7 +164,7 @@ func TestResolve_Niche(t *testing.T) {
 	defer ts.Close()
 
 	r := &Redgifs{HTTPClient: ts.Client(), BaseURL: ts.URL, APIBaseURL: ts.URL}
-	album, err := r.Resolve(context.Background(), "https://www.redgifs.com/niches/just-boobs", "")
+	album, err := r.Resolve(context.Background(), "https://www.redgifs.com/niches/just-boobs", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	r := &Redgifs{HTTPClient: ts.Client(), APIBaseURL: ts.URL}
-	_, err := r.Resolve(context.Background(), "https://www.redgifs.com/users/sweetiefox", "")
+	_, err := r.Resolve(context.Background(), "https://www.redgifs.com/users/sweetiefox", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -197,7 +197,7 @@ func TestResolve_RateLimited(t *testing.T) {
 
 func TestDownloadRequest(t *testing.T) {
 	r := &Redgifs{}
-	req, err := r.DownloadRequest(context.Background(), site.File{ID: "https://media.redgifs.com/Test.mp4"})
+	req, err := r.DownloadRequest(context.Background(), site.File{ID: "Test", Ref: "https://media.redgifs.com/Test.mp4"})
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)
 	}

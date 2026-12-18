@@ -39,7 +39,7 @@ func (f *Filester) Match(url string) bool {
 	return albumPattern.MatchString(url)
 }
 
-func (f *Filester) Resolve(ctx context.Context, url string, _ string) (*site.Album, error) {
+func (f *Filester) Resolve(ctx context.Context, url string, _ site.Options) (*site.Album, error) {
 	m := albumPattern.FindStringSubmatch(url)
 	if m == nil {
 		return nil, fmt.Errorf("filester: %w: %s", site.ErrNotFound, url)
@@ -242,9 +242,9 @@ func (f *Filester) DownloadRequest(ctx context.Context, file site.File) (*site.D
 	}, nil
 }
 
-func (f *Filester) DefaultConcurrency() int             { return 3 }
-func (f *Filester) DefaultResolveDelay() time.Duration  { return 5 * time.Second }
-func (f *Filester) DefaultDownloadDelay() time.Duration { return 0 }
+func (f *Filester) Limits() site.Limits {
+	return site.Limits{Concurrency: 3, ResolveDelay: 5 * time.Second, DownloadDelay: 0}
+}
 
 func (f *Filester) httpClient() *http.Client {
 	if f.HTTPClient != nil {

@@ -120,7 +120,7 @@ func TestResolve(t *testing.T) {
 	defer ts.Close()
 
 	k := &Kemono{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", "")
+	album, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -201,7 +201,7 @@ func TestResolve_ThumbnailMode(t *testing.T) {
 		ThumbnailBaseURL: "https://thumb.test",
 		UseThumbnails:    true,
 	}
-	album, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", "")
+	album, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestResolve_NotFound(t *testing.T) {
 	defer ts.Close()
 
 	k := &Kemono{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/missing", "")
+	_, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/missing", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -238,7 +238,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	k := &Kemono{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/limited", "")
+	_, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/limited", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -265,7 +265,7 @@ func TestResolve_Empty(t *testing.T) {
 	defer ts.Close()
 
 	k := &Kemono{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/empty", "")
+	_, err := k.Resolve(context.Background(), "https://kemono.cr/patreon/user/empty", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -291,13 +291,13 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	k := &Kemono{}
-	if k.DefaultConcurrency() != 3 {
-		t.Errorf("DefaultConcurrency() = %d, want 3", k.DefaultConcurrency())
+	if k.Limits().Concurrency != 3 {
+		t.Errorf("Limits().Concurrency = %d, want 3", k.Limits().Concurrency)
 	}
-	if k.DefaultResolveDelay() != time.Second {
-		t.Errorf("DefaultResolveDelay() = %v, want 1s", k.DefaultResolveDelay())
+	if k.Limits().ResolveDelay != time.Second {
+		t.Errorf("Limits().ResolveDelay = %v, want 1s", k.Limits().ResolveDelay)
 	}
-	if k.DefaultDownloadDelay() != 500*time.Millisecond {
-		t.Errorf("DefaultDownloadDelay() = %v, want 500ms", k.DefaultDownloadDelay())
+	if k.Limits().DownloadDelay != 500*time.Millisecond {
+		t.Errorf("Limits().DownloadDelay = %v, want 500ms", k.Limits().DownloadDelay)
 	}
 }

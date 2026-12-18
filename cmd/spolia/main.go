@@ -133,7 +133,7 @@ func processURL(ctx context.Context, cfg *config.Config, url, password string, d
 	log.Printf("matched site: %s", s.Name())
 
 	log.Printf("resolving: %s", url)
-	album, err := s.Resolve(ctx, url, password)
+	album, err := s.Resolve(ctx, url, site.Options{Password: password})
 	if err != nil {
 		return mapSiteError(err)
 	}

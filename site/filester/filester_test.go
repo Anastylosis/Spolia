@@ -68,7 +68,7 @@ func TestResolve_SinglePage(t *testing.T) {
 	defer ts.Close()
 
 	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := f.Resolve(context.Background(), "https://filester.si/f/testalbum", "")
+	album, err := f.Resolve(context.Background(), "https://filester.si/f/testalbum", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestResolve_Pagination(t *testing.T) {
 	defer ts.Close()
 
 	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := f.Resolve(context.Background(), "https://filester.me/f/testalbum", "")
+	album, err := f.Resolve(context.Background(), "https://filester.me/f/testalbum", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestResolve_Empty(t *testing.T) {
 	defer ts.Close()
 
 	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := f.Resolve(context.Background(), "https://filester.me/f/emptyalbum", "")
+	_, err := f.Resolve(context.Background(), "https://filester.me/f/emptyalbum", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for empty album")
 	}
@@ -184,7 +184,7 @@ func TestResolve_NotFound(t *testing.T) {
 	defer ts.Close()
 
 	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := f.Resolve(context.Background(), "https://filester.me/f/missing", "")
+	_, err := f.Resolve(context.Background(), "https://filester.me/f/missing", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -197,7 +197,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := f.Resolve(context.Background(), "https://filester.me/f/limited", "")
+	_, err := f.Resolve(context.Background(), "https://filester.me/f/limited", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -208,7 +208,7 @@ func TestResolve_RateLimited(t *testing.T) {
 
 func TestResolve_BadURL(t *testing.T) {
 	f := &Filester{}
-	_, err := f.Resolve(context.Background(), "https://other.com/nope", "")
+	_, err := f.Resolve(context.Background(), "https://other.com/nope", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for non-matching URL")
 	}
@@ -301,13 +301,13 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	f := &Filester{}
-	if f.DefaultConcurrency() != 3 {
-		t.Errorf("DefaultConcurrency() = %d, want 3", f.DefaultConcurrency())
+	if f.Limits().Concurrency != 3 {
+		t.Errorf("Limits().Concurrency = %d, want 3", f.Limits().Concurrency)
 	}
-	if f.DefaultResolveDelay() != 5*1e9 {
-		t.Errorf("DefaultResolveDelay() = %v, want 5s", f.DefaultResolveDelay())
+	if f.Limits().ResolveDelay != 5*1e9 {
+		t.Errorf("Limits().ResolveDelay = %v, want 5s", f.Limits().ResolveDelay)
 	}
-	if f.DefaultDownloadDelay() != 0 {
-		t.Errorf("DefaultDownloadDelay() = %v, want 0", f.DefaultDownloadDelay())
+	if f.Limits().DownloadDelay != 0 {
+		t.Errorf("Limits().DownloadDelay = %v, want 0", f.Limits().DownloadDelay)
 	}
 }

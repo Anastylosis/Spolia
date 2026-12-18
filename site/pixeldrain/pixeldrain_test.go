@@ -65,7 +65,7 @@ func TestResolve(t *testing.T) {
 
 	p := newTestPixeldrain(ts)
 
-	album, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/testlist", "")
+	album, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/testlist", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestResolve_NotFound(t *testing.T) {
 	defer ts.Close()
 
 	p := newTestPixeldrain(ts)
-	_, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/missing", "")
+	_, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/missing", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for missing list")
 	}
@@ -113,7 +113,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	p := newTestPixeldrain(ts)
-	_, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/ratelimited", "")
+	_, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/ratelimited", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for rate-limited response")
 	}
@@ -124,7 +124,7 @@ func TestResolve_RateLimited(t *testing.T) {
 
 func TestResolve_BadURL(t *testing.T) {
 	p := &Pixeldrain{}
-	_, err := p.Resolve(context.Background(), "https://other.com/nope", "")
+	_, err := p.Resolve(context.Background(), "https://other.com/nope", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for non-matching URL")
 	}
@@ -145,7 +145,7 @@ func TestResolve_EmptyAlbum(t *testing.T) {
 	defer ts.Close()
 
 	p := newTestPixeldrain(ts)
-	album, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/empty", "")
+	album, err := p.Resolve(context.Background(), "https://pixeldrain.com/l/empty", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestResolveFile(t *testing.T) {
 	defer ts.Close()
 
 	p := newTestPixeldrain(ts)
-	album, err := p.Resolve(context.Background(), "https://pixeldrain.com/u/singlefile", "")
+	album, err := p.Resolve(context.Background(), "https://pixeldrain.com/u/singlefile", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestResolveFile_NotFound(t *testing.T) {
 	defer ts.Close()
 
 	p := newTestPixeldrain(ts)
-	_, err := p.Resolve(context.Background(), "https://pixeldrain.com/u/missing", "")
+	_, err := p.Resolve(context.Background(), "https://pixeldrain.com/u/missing", site.Options{})
 	if err == nil {
 		t.Fatal("expected error for missing file")
 	}
@@ -252,13 +252,13 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	p := &Pixeldrain{}
-	if p.DefaultConcurrency() != 5 {
-		t.Errorf("DefaultConcurrency() = %d, want 5", p.DefaultConcurrency())
+	if p.Limits().Concurrency != 5 {
+		t.Errorf("Limits().Concurrency = %d, want 5", p.Limits().Concurrency)
 	}
-	if p.DefaultResolveDelay() != 0 {
-		t.Errorf("DefaultResolveDelay() = %v, want 0", p.DefaultResolveDelay())
+	if p.Limits().ResolveDelay != 0 {
+		t.Errorf("Limits().ResolveDelay = %v, want 0", p.Limits().ResolveDelay)
 	}
-	if p.DefaultDownloadDelay() != 0 {
-		t.Errorf("DefaultDownloadDelay() = %v, want 0", p.DefaultDownloadDelay())
+	if p.Limits().DownloadDelay != 0 {
+		t.Errorf("Limits().DownloadDelay = %v, want 0", p.Limits().DownloadDelay)
 	}
 }

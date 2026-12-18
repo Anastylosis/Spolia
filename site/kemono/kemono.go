@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"path"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Anastylosis/Spolia/site"
@@ -33,10 +32,6 @@ type Kemono struct {
 	BaseURL          string
 	ThumbnailBaseURL string
 	UseThumbnails    bool
-
-	mu    sync.Mutex
-	links map[string]string
-	base  string
 }
 
 func (k *Kemono) Name() string { return "kemono" }
@@ -46,7 +41,7 @@ func (k *Kemono) Match(rawURL string) bool {
 	return err == nil
 }
 
-func (k *Kemono) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (k *Kemono) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	userURL, err := parseUserURL(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("kemono: %w: %s", site.ErrNotFound, rawURL)
@@ -59,14 +54,11 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, _ string) (*site.Al
 		return nil, err
 	}
 
-	k.mu.Lock()
-	k.links = make(map[string]string)
-	k.base = baseURL
-	k.mu.Unlock()
-
 	album := &site.Album{
 		ID:   service + "-" + creatorID,
 		Name: albumName(service, creatorID, profile.Name),
+		URL:  rawURL,
+		Kind: site.KindCreator,
 	}
 
 	for offset := 0; ; offset += pageSize {
@@ -75,10 +67,11 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, _ string) (*site.Al
 			return nil, err
 		}
 		for _, post := range posts {
-			if post.ID != "" {
-				album.PostLinks = append(album.PostLinks, postURL(userURL, post.ID))
+			meta := postMeta(post, userURL)
+			if meta.URL != "" {
+				album.PostLinks = append(album.PostLinks, meta.URL)
 			}
-			k.addPostFiles(album, post, userURL)
+			k.addPostFiles(album, post, meta, userURL)
 		}
 		if len(posts) < pageSize {
 			break
@@ -147,7 +140,20 @@ func (k *Kemono) getJSON(ctx context.Context, baseURL, apiPath string, dest any)
 	return nil
 }
 
-func (k *Kemono) addPostFiles(album *site.Album, post postResponse, userURL *userURL) {
+func postMeta(post postResponse, userURL *userURL) *site.Post {
+	meta := &site.Post{ID: post.ID, Title: post.Title}
+	if post.ID != "" {
+		meta.URL = postURL(userURL, post.ID)
+	}
+	if len(post.Published) >= len("2006-01-02T15:04:05") {
+		if t, err := time.Parse("2006-01-02T15:04:05", post.Published[:len("2006-01-02T15:04:05")]); err == nil {
+			meta.Date = t
+		}
+	}
+	return meta
+}
+
+func (k *Kemono) addPostFiles(album *site.Album, post postResponse, meta *site.Post, userURL *userURL) {
 	seen := make(map[string]struct{})
 	files := append([]kemonoFile(nil), post.Attachments...)
 	if post.File.Path != "" || post.File.Name != "" {
@@ -173,28 +179,25 @@ func (k *Kemono) addPostFiles(album *site.Album, post postResponse, userURL *use
 		fileName := postFileName(post, index, name)
 		link := k.dataURL(f.Path, name, userURL)
 
-		k.mu.Lock()
-		k.links[id] = link
-		k.mu.Unlock()
-
 		album.Files = append(album.Files, site.File{
 			ID:   id,
 			Name: fileName,
 			Size: -1,
+			URL:  meta.URL,
+			Post: meta,
+			Ref:  link,
 		})
 	}
 }
 
 func (k *Kemono) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {
-	k.mu.Lock()
-	link := k.links[file.ID]
-	baseURL := k.base
-	k.mu.Unlock()
+	link := file.Ref
 	if link == "" {
 		return nil, fmt.Errorf("kemono: no download link for %s", file.ID)
 	}
-	if baseURL == "" {
-		baseURL = defaultBaseURL
+	baseURL := defaultBaseURL
+	if u, err := url.Parse(file.URL); err == nil && u.Scheme != "" && u.Host != "" {
+		baseURL = u.Scheme + "://" + u.Host
 	}
 
 	return &site.DownloadRequest{
@@ -206,9 +209,9 @@ func (k *Kemono) DownloadRequest(_ context.Context, file site.File) (*site.Downl
 	}, nil
 }
 
-func (k *Kemono) DefaultConcurrency() int             { return 3 }
-func (k *Kemono) DefaultResolveDelay() time.Duration  { return time.Second }
-func (k *Kemono) DefaultDownloadDelay() time.Duration { return 500 * time.Millisecond }
+func (k *Kemono) Limits() site.Limits {
+	return site.Limits{Concurrency: 3, ResolveDelay: time.Second, DownloadDelay: 500 * time.Millisecond}
+}
 
 func (k *Kemono) httpClient() *http.Client {
 	if k.HTTPClient != nil {

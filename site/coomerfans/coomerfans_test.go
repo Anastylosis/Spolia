@@ -57,7 +57,7 @@ func TestResolveCreator(t *testing.T) {
 	defer ts.Close()
 
 	c := &CoomerFans{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", "")
+	album, err := c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestResolvePost(t *testing.T) {
 	defer ts.Close()
 
 	c := &CoomerFans{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := c.Resolve(context.Background(), "https://coomerfans.com/p/83817107/369641/onlyfans", "")
+	album, err := c.Resolve(context.Background(), "https://coomerfans.com/p/83817107/369641/onlyfans", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestResolve_NotFound(t *testing.T) {
 	defer ts.Close()
 
 	c := &CoomerFans{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", "")
+	_, err := c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -139,7 +139,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	c := &CoomerFans{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := c.Resolve(context.Background(), "https://coomerfans.com/p/83817107/369641/onlyfans", "")
+	_, err := c.Resolve(context.Background(), "https://coomerfans.com/p/83817107/369641/onlyfans", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -155,7 +155,7 @@ func TestResolve_Empty(t *testing.T) {
 	defer ts.Close()
 
 	c := &CoomerFans{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", "")
+	_, err := c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -198,14 +198,14 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	c := &CoomerFans{}
-	if c.DefaultConcurrency() != 3 {
-		t.Errorf("DefaultConcurrency() = %d, want 3", c.DefaultConcurrency())
+	if c.Limits().Concurrency != 3 {
+		t.Errorf("Limits().Concurrency = %d, want 3", c.Limits().Concurrency)
 	}
-	if c.DefaultResolveDelay() != time.Second {
-		t.Errorf("DefaultResolveDelay() = %v, want 1s", c.DefaultResolveDelay())
+	if c.Limits().ResolveDelay != time.Second {
+		t.Errorf("Limits().ResolveDelay = %v, want 1s", c.Limits().ResolveDelay)
 	}
-	if c.DefaultDownloadDelay() != 500*time.Millisecond {
-		t.Errorf("DefaultDownloadDelay() = %v, want 500ms", c.DefaultDownloadDelay())
+	if c.Limits().DownloadDelay != 500*time.Millisecond {
+		t.Errorf("Limits().DownloadDelay = %v, want 500ms", c.Limits().DownloadDelay)
 	}
 }
 

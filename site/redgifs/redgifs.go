@@ -49,7 +49,7 @@ func (r *Redgifs) Match(rawURL string) bool {
 	return parseRedgifsURL(rawURL) != nil
 }
 
-func (r *Redgifs) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (r *Redgifs) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	ref := parseRedgifsURL(rawURL)
 	if ref == nil {
 		return nil, fmt.Errorf("redgifs: %w: %s", site.ErrNotFound, rawURL)
@@ -69,6 +69,8 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 	album := &site.Album{
 		ID:   ref.kind + "-" + ref.id,
 		Name: "redgifs-" + ref.kind + "-" + ref.id,
+		URL:  r.baseURL() + "/" + ref.kind + "s/" + ref.id,
+		Kind: site.KindCreator,
 	}
 
 	seen := make(map[string]struct{})
@@ -92,11 +94,18 @@ func (r *Redgifs) resolveListing(ctx context.Context, ref *listingRef, apiPath s
 				continue
 			}
 
-			album.PostLinks = append(album.PostLinks, r.baseURL()+"/watch/"+gif.ID)
+			meta := &site.Post{ID: gif.ID, URL: r.baseURL() + "/watch/" + gif.ID}
+			if gif.CreateDate > 0 {
+				meta.Date = time.Unix(gif.CreateDate, 0).UTC()
+			}
+			album.PostLinks = append(album.PostLinks, meta.URL)
 			album.Files = append(album.Files, site.File{
-				ID:   downloadURL,
+				ID:   gif.ID,
 				Name: gif.fileName(),
 				Size: -1,
+				URL:  meta.URL,
+				Post: meta,
+				Ref:  downloadURL,
 			})
 		}
 
@@ -237,12 +246,12 @@ func (r *Redgifs) clearToken() {
 }
 
 func (r *Redgifs) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {
-	u, err := url.Parse(file.ID)
+	u, err := url.Parse(file.Ref)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return nil, fmt.Errorf("redgifs: no download link for %s", file.ID)
 	}
 	return &site.DownloadRequest{
-		URL: file.ID,
+		URL: file.Ref,
 		Headers: http.Header{
 			"User-Agent": {userAgent},
 			"Referer":    {r.baseURL() + "/"},
@@ -250,9 +259,9 @@ func (r *Redgifs) DownloadRequest(_ context.Context, file site.File) (*site.Down
 	}, nil
 }
 
-func (r *Redgifs) DefaultConcurrency() int             { return 2 }
-func (r *Redgifs) DefaultResolveDelay() time.Duration  { return 0 }
-func (r *Redgifs) DefaultDownloadDelay() time.Duration { return 1 * time.Second }
+func (r *Redgifs) Limits() site.Limits {
+	return site.Limits{Concurrency: 2, ResolveDelay: 0, DownloadDelay: 1 * time.Second}
+}
 
 func (r *Redgifs) httpClient() *http.Client {
 	if r.HTTPClient != nil {

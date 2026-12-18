@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -35,7 +36,6 @@ type Gofile struct {
 
 	mu           sync.Mutex
 	accountToken string
-	links        map[string]string // file ID -> download link
 }
 
 func (g *Gofile) Name() string { return "gofile" }
@@ -55,7 +55,7 @@ func (g *Gofile) SetAccountToken(token string) {
 	g.accountToken = token
 }
 
-func (g *Gofile) Resolve(ctx context.Context, rawURL string, password string) (*site.Album, error) {
+func (g *Gofile) Resolve(ctx context.Context, rawURL string, opts site.Options) (*site.Album, error) {
 	contentID, err := parseContentID(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("gofile: %w: %s", site.ErrNotFound, rawURL)
@@ -65,11 +65,7 @@ func (g *Gofile) Resolve(ctx context.Context, rawURL string, password string) (*
 		return nil, fmt.Errorf("gofile: create account: %w", err)
 	}
 
-	g.mu.Lock()
-	g.links = make(map[string]string)
-	g.mu.Unlock()
-
-	data, err := g.fetchContents(ctx, contentID, password)
+	data, err := g.fetchContents(ctx, contentID, opts.Password)
 	if err != nil {
 		return nil, err
 	}
@@ -77,9 +73,10 @@ func (g *Gofile) Resolve(ctx context.Context, rawURL string, password string) (*
 	album := &site.Album{
 		ID:   contentID,
 		Name: data.Name,
+		URL:  rawURL,
 	}
 
-	g.collectFiles(data, album)
+	collectFiles(data, "", album)
 
 	if len(album.Files) == 0 {
 		return nil, fmt.Errorf("gofile: %w: no files in %s", site.ErrNotFound, contentID)
@@ -88,44 +85,43 @@ func (g *Gofile) Resolve(ctx context.Context, rawURL string, password string) (*
 	return album, nil
 }
 
-func (g *Gofile) collectFiles(data *contentsData, album *site.Album) {
+func collectFiles(data *contentsData, folder string, album *site.Album) {
 	if data.Type == "file" {
-		g.addFile(data.ID, data.Name, data.Size, data.Link, album)
+		addFile(data.ID, data.Name, data.Size, data.Link, folder, album)
 		return
 	}
 
 	for _, child := range data.Children {
 		switch child.Type {
 		case "file":
-			g.addFile(child.ID, child.Name, child.Size, child.Link, album)
+			addFile(child.ID, child.Name, child.Size, child.Link, folder, album)
 		case "folder":
-			g.collectFiles(&contentsData{
+			collectFiles(&contentsData{
 				ID:       child.ID,
 				Name:     child.Name,
 				Type:     child.Type,
 				Children: child.Children,
-			}, album)
+			}, path.Join(folder, child.Name), album)
 		}
 	}
 }
 
-func (g *Gofile) addFile(id, name string, size int64, link string, album *site.Album) {
+func addFile(id, name string, size int64, link, folder string, album *site.Album) {
 	if id == "" || link == "" {
 		return
 	}
-	g.mu.Lock()
-	g.links[id] = link
-	g.mu.Unlock()
 	album.Files = append(album.Files, site.File{
-		ID:   id,
-		Name: name,
-		Size: size,
+		ID:     id,
+		Name:   name,
+		Size:   size,
+		Folder: folder,
+		Ref:    link,
 	})
 }
 
 func (g *Gofile) DownloadRequest(_ context.Context, file site.File) (*site.DownloadRequest, error) {
+	link := file.Ref
 	g.mu.Lock()
-	link := g.links[file.ID]
 	token := g.accountToken
 	g.mu.Unlock()
 
@@ -145,9 +141,9 @@ func (g *Gofile) DownloadRequest(_ context.Context, file site.File) (*site.Downl
 	}, nil
 }
 
-func (g *Gofile) DefaultConcurrency() int             { return 2 }
-func (g *Gofile) DefaultResolveDelay() time.Duration  { return 10 * time.Second }
-func (g *Gofile) DefaultDownloadDelay() time.Duration { return 10 * time.Second }
+func (g *Gofile) Limits() site.Limits {
+	return site.Limits{Concurrency: 2, ResolveDelay: 10 * time.Second, DownloadDelay: 10 * time.Second}
+}
 
 // --- Account management ---
 

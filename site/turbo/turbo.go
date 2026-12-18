@@ -37,7 +37,7 @@ func (t *Turbo) Match(rawURL string) bool {
 	return err == nil
 }
 
-func (t *Turbo) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (t *Turbo) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	kind, id, err := parseTurboURL(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("turbo: %w: %s", site.ErrNotFound, rawURL)
@@ -258,9 +258,9 @@ func withDownloadParam(rawURL string) (string, error) {
 	return u.String(), nil
 }
 
-func (t *Turbo) DefaultConcurrency() int             { return 2 }
-func (t *Turbo) DefaultResolveDelay() time.Duration  { return 5 * time.Second }
-func (t *Turbo) DefaultDownloadDelay() time.Duration { return 2 * time.Second }
+func (t *Turbo) Limits() site.Limits {
+	return site.Limits{Concurrency: 2, ResolveDelay: 5 * time.Second, DownloadDelay: 2 * time.Second}
+}
 
 func (t *Turbo) httpClient() *http.Client {
 	if t.HTTPClient != nil {

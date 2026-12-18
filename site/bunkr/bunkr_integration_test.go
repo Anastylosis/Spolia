@@ -6,6 +6,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const testAlbumURL = "https://bunkr.cr/a/Z64Hzaqy"
@@ -14,7 +16,7 @@ func TestIntegration_ResolveAndSign(t *testing.T) {
 	ctx := context.Background()
 	b := &Bunkr{}
 
-	album, err := b.Resolve(ctx, testAlbumURL, "")
+	album, err := b.Resolve(ctx, testAlbumURL, site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

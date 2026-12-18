@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Anastylosis/Spolia/site"
 )
@@ -17,12 +16,10 @@ import (
 // hostSite serves a fixed download URL, standing in for a real site adapter.
 type hostSite struct{ url string }
 
-func (h *hostSite) Name() string                        { return "hostsite" }
-func (h *hostSite) Match(string) bool                   { return true }
-func (h *hostSite) DefaultConcurrency() int             { return 1 }
-func (h *hostSite) DefaultResolveDelay() time.Duration  { return 0 }
-func (h *hostSite) DefaultDownloadDelay() time.Duration { return 0 }
-func (h *hostSite) Resolve(context.Context, string, string) (*site.Album, error) {
+func (h *hostSite) Name() string        { return "hostsite" }
+func (h *hostSite) Match(string) bool   { return true }
+func (h *hostSite) Limits() site.Limits { return site.Limits{Concurrency: 1} }
+func (h *hostSite) Resolve(context.Context, string, site.Options) (*site.Album, error) {
 	return &site.Album{}, nil
 }
 func (h *hostSite) DownloadRequest(context.Context, site.File) (*site.DownloadRequest, error) {

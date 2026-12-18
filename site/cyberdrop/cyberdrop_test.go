@@ -57,7 +57,7 @@ func TestResolve(t *testing.T) {
 	defer ts.Close()
 
 	c := &Cyberdrop{HTTPClient: ts.Client(), BaseURL: "https://cyberdrop.cr", APIURL: ts.URL}
-	album, err := c.Resolve(context.Background(), "https://cyberdrop.cr/f/B00W6EWypNyi7", "")
+	album, err := c.Resolve(context.Background(), "https://cyberdrop.cr/f/B00W6EWypNyi7", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestResolve_NotFoundErrorBody(t *testing.T) {
 	defer ts.Close()
 
 	c := &Cyberdrop{HTTPClient: ts.Client(), APIURL: ts.URL}
-	_, err := c.Resolve(context.Background(), "https://cyberdrop.cr/f/missing", "")
+	_, err := c.Resolve(context.Background(), "https://cyberdrop.cr/f/missing", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -107,7 +107,7 @@ func TestResolve_RateLimited(t *testing.T) {
 	defer ts.Close()
 
 	c := &Cyberdrop{HTTPClient: ts.Client(), APIURL: ts.URL}
-	_, err := c.Resolve(context.Background(), "https://cyberdrop.cr/f/limited", "")
+	_, err := c.Resolve(context.Background(), "https://cyberdrop.cr/f/limited", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -118,7 +118,7 @@ func TestResolve_RateLimited(t *testing.T) {
 
 func TestResolve_BadURL(t *testing.T) {
 	c := &Cyberdrop{}
-	_, err := c.Resolve(context.Background(), "https://other.com/nope", "")
+	_, err := c.Resolve(context.Background(), "https://other.com/nope", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -200,13 +200,13 @@ func TestName(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	c := &Cyberdrop{}
-	if c.DefaultConcurrency() != 3 {
-		t.Errorf("DefaultConcurrency() = %d, want 3", c.DefaultConcurrency())
+	if c.Limits().Concurrency != 3 {
+		t.Errorf("Limits().Concurrency = %d, want 3", c.Limits().Concurrency)
 	}
-	if c.DefaultResolveDelay() != 0 {
-		t.Errorf("DefaultResolveDelay() = %v, want 0", c.DefaultResolveDelay())
+	if c.Limits().ResolveDelay != 0 {
+		t.Errorf("Limits().ResolveDelay = %v, want 0", c.Limits().ResolveDelay)
 	}
-	if c.DefaultDownloadDelay() != time.Second {
-		t.Errorf("DefaultDownloadDelay() = %v, want 1s", c.DefaultDownloadDelay())
+	if c.Limits().DownloadDelay != time.Second {
+		t.Errorf("Limits().DownloadDelay = %v, want 1s", c.Limits().DownloadDelay)
 	}
 }

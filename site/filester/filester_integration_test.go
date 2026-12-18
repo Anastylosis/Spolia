@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const testAlbumURL = "https://filester.me/f/3de7fbc9228bb07f"
@@ -15,7 +17,7 @@ func TestIntegration_Resolve(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	album, err := f.Resolve(ctx, testAlbumURL, "")
+	album, err := f.Resolve(ctx, testAlbumURL, site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -46,7 +48,7 @@ func TestIntegration_DownloadRequest(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	album, err := f.Resolve(ctx, testAlbumURL, "")
+	album, err := f.Resolve(ctx, testAlbumURL, site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

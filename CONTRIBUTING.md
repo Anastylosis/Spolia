@@ -49,8 +49,9 @@ The handler should return typed errors from `site/site.go` whenever possible:
 - Prefer structured APIs over scraping when available.
 - Keep expiring CDN URLs out of `Album.Files`; resolve them in `DownloadRequest`.
 - Fill `File.URL` with the file's stable public page when the site has one; never a CDN link.
-- Store per-resolve download links on the handler when the site requires it.
-- Set realistic `DefaultConcurrency`, `DefaultResolveDelay`, and `DefaultDownloadDelay` values.
+- Carry per-resolve data such as download links in `File.Ref`, never on the handler: one instance serves several links at once.
+- Return realistic `Limits()`: concurrency, resolve delay and download delay.
+- Creator handlers set `Album.Kind` to `site.KindCreator` and fill `File.Post`.
 - Preserve original filenames when possible; let the engine sanitize filesystem names.
 - Keep auth tokens out of logs and tests.
 - Put network-dependent tests behind the `integration` build tag.

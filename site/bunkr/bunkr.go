@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -46,9 +45,6 @@ type Bunkr struct {
 	BaseURL    string
 	BridgeURL  string
 	SignURL    string
-
-	mu    sync.Mutex
-	slugs map[string]string // numeric file ID -> album slug
 }
 
 func (b *Bunkr) Name() string { return "bunkr" }
@@ -58,7 +54,7 @@ func (b *Bunkr) Match(rawURL string) bool {
 	return err == nil
 }
 
-func (b *Bunkr) Resolve(ctx context.Context, rawURL string, _ string) (*site.Album, error) {
+func (b *Bunkr) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
 	kind, id, err := parseBunkrURL(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("bunkr: %w: %s", site.ErrNotFound, rawURL)
@@ -108,15 +104,6 @@ func (b *Bunkr) resolveAlbum(ctx context.Context, id string) (*site.Album, error
 		return nil, fmt.Errorf("bunkr: %w: no files in album %s", site.ErrNotFound, id)
 	}
 
-	b.mu.Lock()
-	b.slugs = make(map[string]string, len(files))
-	for _, f := range files {
-		if f.slug != "" {
-			b.slugs[f.file.ID] = f.slug
-		}
-	}
-	b.mu.Unlock()
-
 	album := &site.Album{
 		ID:    id,
 		Name:  extractAlbumTitle(doc),
@@ -124,6 +111,7 @@ func (b *Bunkr) resolveAlbum(ctx context.Context, id string) (*site.Album, error
 	}
 	for _, f := range files {
 		f.file.URL = b.baseURL() + "/f/" + f.slug
+		f.file.Ref = f.slug
 		album.Files = append(album.Files, f.file)
 	}
 	return album, nil
@@ -175,13 +163,6 @@ func (b *Bunkr) resolveFile(ctx context.Context, kind, slug string) (*site.Album
 		name = slug
 	}
 
-	b.mu.Lock()
-	if b.slugs == nil {
-		b.slugs = make(map[string]string)
-	}
-	b.slugs[fileID] = slug
-	b.mu.Unlock()
-
 	return &site.Album{
 		ID: slug,
 		Files: []site.File{{
@@ -189,6 +170,7 @@ func (b *Bunkr) resolveFile(ctx context.Context, kind, slug string) (*site.Album
 			Name: name,
 			Size: -1,
 			URL:  pageURL,
+			Ref:  slug,
 		}},
 	}, nil
 }
@@ -338,11 +320,9 @@ func (b *Bunkr) DownloadRequest(ctx context.Context, file site.File) (*site.Down
 	}
 
 	referer := b.baseURL() + "/"
-	b.mu.Lock()
-	if slug := b.slugs[file.ID]; slug != "" {
-		referer = b.baseURL() + "/f/" + slug
+	if file.Ref != "" {
+		referer = b.baseURL() + "/f/" + file.Ref
 	}
-	b.mu.Unlock()
 
 	return &site.DownloadRequest{
 		URL: signedURL,
@@ -462,9 +442,9 @@ type signResponse struct {
 	Ex    int64  `json:"ex"`
 }
 
-func (b *Bunkr) DefaultConcurrency() int             { return 2 }
-func (b *Bunkr) DefaultResolveDelay() time.Duration  { return 5 * time.Second }
-func (b *Bunkr) DefaultDownloadDelay() time.Duration { return 2 * time.Second }
+func (b *Bunkr) Limits() site.Limits {
+	return site.Limits{Concurrency: 2, ResolveDelay: 5 * time.Second, DownloadDelay: 2 * time.Second}
+}
 
 func (b *Bunkr) httpClient() *http.Client {
 	if b.HTTPClient != nil {

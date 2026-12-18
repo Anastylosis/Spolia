@@ -62,7 +62,7 @@ func (e *Engine) Download(ctx context.Context, s site.Site, album *site.Album) e
 
 	concurrency := e.Concurrency
 	if concurrency <= 0 {
-		concurrency = s.DefaultConcurrency()
+		concurrency = s.Limits().Concurrency
 	}
 	if concurrency <= 0 {
 		concurrency = 1
@@ -71,7 +71,7 @@ func (e *Engine) Download(ctx context.Context, s site.Site, album *site.Album) e
 	var limiter *rate.Limiter
 	delay := e.DownloadDelay
 	if delay <= 0 {
-		delay = s.DefaultDownloadDelay()
+		delay = s.Limits().DownloadDelay
 	}
 	if delay > 0 {
 		limiter = rate.NewLimiter(rate.Every(delay), 1)

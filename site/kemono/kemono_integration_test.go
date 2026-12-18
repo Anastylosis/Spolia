@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Anastylosis/Spolia/site"
 )
 
 const testPawchiveURL = "https://pawchive.st/patreon/user/11111111"
@@ -16,7 +18,7 @@ func TestIntegration_ResolvePawchive(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	album, err := k.Resolve(ctx, testPawchiveURL, "")
+	album, err := k.Resolve(ctx, testPawchiveURL, site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

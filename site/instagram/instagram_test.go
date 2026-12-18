@@ -119,7 +119,7 @@ func TestResolve_ProfileWithPagination(t *testing.T) {
 	defer ts.Close()
 
 	i := &Instagram{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := i.Resolve(context.Background(), "https://www.instagram.com/salmahayek/", "")
+	album, err := i.Resolve(context.Background(), "https://www.instagram.com/salmahayek/", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestResolve_Reel(t *testing.T) {
 	defer ts.Close()
 
 	i := &Instagram{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	album, err := i.Resolve(context.Background(), "https://www.instagram.com/reel/REEL1/", "")
+	album, err := i.Resolve(context.Background(), "https://www.instagram.com/reel/REEL1/", site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -253,7 +253,7 @@ func TestResolve_PrivateProfile(t *testing.T) {
 	defer ts.Close()
 
 	i := &Instagram{HTTPClient: ts.Client(), BaseURL: ts.URL}
-	_, err := i.Resolve(context.Background(), "https://www.instagram.com/salmahayek/", "")
+	_, err := i.Resolve(context.Background(), "https://www.instagram.com/salmahayek/", site.Options{})
 	if err == nil {
 		t.Fatal("expected error")
 	}

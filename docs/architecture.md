@@ -50,13 +50,20 @@ All handlers implement:
 type Site interface {
     Name() string
     Match(url string) bool
-    Resolve(ctx context.Context, url string, password string) (*Album, error)
+    Resolve(ctx context.Context, url string, opts Options) (*Album, error)
     DownloadRequest(ctx context.Context, file File) (*DownloadRequest, error)
-    DefaultConcurrency() int
-    DefaultResolveDelay() time.Duration
-    DefaultDownloadDelay() time.Duration
+    Limits() Limits
 }
 ```
+
+`Options` carries what the user gave for this one link, such as an album
+password. `Limits` holds the site's default concurrency and its delays between
+resolve and download requests.
+
+One handler instance serves every URL it matches, and several links can be
+resolved and downloaded at the same time. A handler must therefore keep
+nothing from one `Resolve` for later: what `DownloadRequest` needs travels on
+the `File` itself, in `File.Ref`.
 
 `Resolve` turns a user URL into an `Album`:
 
@@ -64,12 +71,24 @@ type Site interface {
 type Album struct {
     ID        string
     Name      string
+    URL       string
+    Kind      Kind // KindHost, KindCreator (KindStudio is reserved)
     Files     []File
     PostLinks []string
 }
 ```
 
-Each `File` carries an `ID`, `Name`, `Size` (`-1` when unknown) and, where the site has one, `URL`: the file's own public page, for showing or sharing a single file. Bunkr and Filester fill it; it is never used to download.
+Each `File` carries:
+
+| Field | Meaning |
+|---|---|
+| `ID` | Stable identifier on the site. Never a signed or expiring link. |
+| `Name` | Filename to save as; the engine sanitises it. |
+| `Size` | Exact bytes, or `-1` when unknown. |
+| `URL` | The file's public page, or its post's page. Never used to download. |
+| `Folder` | `/`-separated path inside the album, for hosts with nested folders. |
+| `Post` | For creator pages: the post's ID, title, page URL, text and date. |
+| `Ref` | Handler-private data for `DownloadRequest`, such as a resolved link. Never shown or written to disk. |
 
 `DownloadRequest` turns a `File` into a final HTTP request. This split lets handlers defer short-lived URL signing until the download starts.
 
@@ -124,7 +143,7 @@ The CLI maps these to shorter user-facing messages.
 
 - Prefer structured APIs over HTML scraping when available.
 - Keep expiring CDN URLs out of persistent `Album.Files` when they can be regenerated later.
-- Store per-resolve download links on the handler when the site requires it.
+- Carry per-resolve data such as download links in `File.Ref`, never on the handler.
 - Preserve original filenames where possible; the engine sanitizes filesystem names.
 - Keep tokens out of logs and test fixtures.
 - Unit tests must not depend on the live network. Use `httptest` and fixtures.
