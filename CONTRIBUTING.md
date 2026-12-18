@@ -52,7 +52,9 @@ Studios with members' areas are the third kind (`site.KindStudio`), with the
 user's own login. `site/pornnerd` is the example: it takes its login through a
 `SetLogin(user, password string)` method, which the CLI calls with
 `logins.<handler>` from the config, sends it only over https to its own hosts,
-and never puts it in a file's ID, name, URL or Ref.
+and never puts it in a file's ID, name, URL or Ref. A studio handler should also have
+`CheckLogin(ctx context.Context) error`, one cheap request that proves the
+login works; `spolia doctor` calls it.
 
 ### Steps
 
