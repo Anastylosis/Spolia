@@ -32,7 +32,7 @@ func TestIntegration_OneScene(t *testing.T) {
 
 	// The one-video site keeps the test to a couple of requests.
 	link := sitetest.Sample(t, "pornnerd", "https://www.pornnerdnetwork.com/members/IvoryCane/")
-	album, err := p.Resolve(ctx, link, site.Options{Quality: "smallest"})
+	album, err := p.Resolve(ctx, link, site.Options{Quality: "smallest", Types: []string{"video"}})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
