@@ -11,7 +11,7 @@ import (
 	"github.com/Anastylosis/Spolia/site"
 )
 
-const testPawchiveURL = "https://pawchive.st/patreon/user/11111111"
+const testPawchiveURL = "https://pawchive.pw/patreon/user/11111111"
 
 func TestIntegration_ResolvePawchive(t *testing.T) {
 	k := &Kemono{}
@@ -42,7 +42,7 @@ func TestIntegration_ResolvePawchive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)
 	}
-	if !strings.HasPrefix(req.URL, "https://file.pawchive.st/data/") {
+	if !strings.HasPrefix(req.URL, "https://file.pawchive.pw/data/") {
 		t.Errorf("download URL = %q", req.URL)
 	}
 }

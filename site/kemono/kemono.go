@@ -22,8 +22,13 @@ const (
 
 var supportedHosts = map[string]struct{}{
 	"kemono.cr":   {},
+	"pawchive.pw": {},
 	"pawchive.st": {},
 }
+
+// movedHosts maps a site's old domain to where it moved; the old one no
+// longer serves files.
+var movedHosts = map[string]string{"pawchive.st": "pawchive.pw"}
 
 func init() { site.Register(&Kemono{}) }
 
@@ -212,7 +217,7 @@ func (k *Kemono) dataURL(filePath, name string, userURL *userURL) string {
 		return k.thumbnailBaseURL(userURL) + "/thumbnail/data" + filePath
 	}
 	link := k.dataBaseURL(userURL) + "/data" + filePath
-	if k.BaseURL == "" && userURL != nil && userURL.host == "pawchive.st" && name != "" {
+	if k.BaseURL == "" && userURL != nil && userURL.host == "pawchive.pw" && name != "" {
 		link += "?f=" + url.QueryEscape(name)
 	}
 	return link
@@ -222,8 +227,8 @@ func (k *Kemono) dataBaseURL(userURL *userURL) string {
 	if k.BaseURL != "" {
 		return strings.TrimRight(k.BaseURL, "/")
 	}
-	if userURL != nil && userURL.host == "pawchive.st" {
-		return "https://file.pawchive.st"
+	if userURL != nil && userURL.host == "pawchive.pw" {
+		return "https://file.pawchive.pw"
 	}
 	return k.baseURL(userURL)
 }
@@ -235,8 +240,8 @@ func (k *Kemono) thumbnailBaseURL(userURL *userURL) string {
 	if k.BaseURL != "" {
 		return strings.TrimRight(k.BaseURL, "/")
 	}
-	if userURL != nil && userURL.host == "pawchive.st" {
-		return "https://img.pawchive.st"
+	if userURL != nil && userURL.host == "pawchive.pw" {
+		return "https://img.pawchive.pw"
 	}
 	return defaultThumbnailURL
 }
@@ -257,11 +262,15 @@ func parseUserURL(rawURL string) (*userURL, error) {
 		return nil, fmt.Errorf("invalid user URL")
 	}
 
+	origin := u.Scheme + "://" + u.Host
+	if moved, ok := movedHosts[host]; ok {
+		host, origin = moved, "https://"+moved
+	}
 	return &userURL{
 		service:   parts[0],
 		creatorID: parts[2],
 		host:      host,
-		origin:    u.Scheme + "://" + u.Host,
+		origin:    origin,
 	}, nil
 }
 

@@ -38,6 +38,7 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+// pawchive.st moved to pawchive.pw; old links keep working.
 func TestPawchiveDownloadURLs(t *testing.T) {
 	k := &Kemono{}
 	userURL, err := parseUserURL("https://pawchive.st/patreon/user/11111111")
@@ -46,20 +47,20 @@ func TestPawchiveDownloadURLs(t *testing.T) {
 	}
 
 	got := k.dataURL("/24/0e/hash.png", "Sample 1.png", userURL)
-	want := "https://file.pawchive.st/data/24/0e/hash.png?f=Sample+1.png"
+	want := "https://file.pawchive.pw/data/24/0e/hash.png?f=Sample+1.png"
 	if got != want {
 		t.Errorf("data URL = %q, want %q", got, want)
 	}
 
 	k.UseThumbnails = true
 	got = k.dataURL("/24/0e/hash.png", "Sample 1.png", userURL)
-	want = "https://img.pawchive.st/thumbnail/data/24/0e/hash.png"
+	want = "https://img.pawchive.pw/thumbnail/data/24/0e/hash.png"
 	if got != want {
 		t.Errorf("thumbnail URL = %q, want %q", got, want)
 	}
 
 	got = postURL(userURL, "22222222")
-	want = "https://pawchive.st/patreon/user/11111111/post/22222222"
+	want = "https://pawchive.pw/patreon/user/11111111/post/22222222"
 	if got != want {
 		t.Errorf("post URL = %q, want %q", got, want)
 	}

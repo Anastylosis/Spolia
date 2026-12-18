@@ -198,7 +198,7 @@ sites:
 Download Kemono/Pawchive thumbnails:
 
 ```bash
-spolia --kemono-thumbnails 'https://pawchive.st/patreon/user/<id>'
+spolia --kemono-thumbnails 'https://pawchive.pw/patreon/user/<id>'
 ```
 
 Reduce pressure on a site:

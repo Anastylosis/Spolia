@@ -130,7 +130,7 @@ Examples:
 
 ```text
 https://kemono.cr/patreon/user/<id>
-https://pawchive.st/patreon/user/<id>
+https://pawchive.pw/patreon/user/<id>
 ```
 
 Notes:
