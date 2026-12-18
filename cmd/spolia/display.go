@@ -60,11 +60,14 @@ func (d *display) LinkResolved(r *run.LinkResult) {
 	if r.Owned > 0 {
 		notes = append(notes, fmt.Sprintf("%d in your library", r.Owned))
 	}
-	if r.Maybe > 0 {
-		notes = append(notes, fmt.Sprintf("%d maybe in your library", r.Maybe))
+	if r.NotVideo > 0 {
+		notes = append(notes, fmt.Sprintf("%d not videos", r.NotVideo))
 	}
 	if len(notes) > 0 {
 		_, _ = fmt.Fprintf(&b, " (skipping %s)", strings.Join(notes, ", "))
+	}
+	for _, m := range r.Maybe {
+		fmt.Fprintf(&b, "\n    maybe owned: %s\n      looks like %q (%s)", m.File.Name, m.Like, m.How)
 	}
 	if d.dryRun && r.Album != nil {
 		var total int64

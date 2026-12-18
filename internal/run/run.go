@@ -41,7 +41,9 @@ type LinkResult struct {
 	Files      int // files this link was asked to fetch, after the skips below
 	Duplicates int // already handled by an earlier link of this run
 	Owned      int // in the library already (Filter)
-	Maybe      int // possibly in the library; left out (Filter)
+	NotVideo   int // left out by Filter, which judges videos only
+	Maybe      []Judged
+
 	engine.Result
 
 	Paths   []string // where Files go, in Album order; set on dry runs
@@ -57,8 +59,22 @@ type Events interface {
 	Progress(r *LinkResult) engine.ProgressReporter
 }
 
-// Filter drops files the user already has. It returns the album to fetch.
-type Filter func(ctx context.Context, siteName string, album *site.Album) (keep *site.Album, owned, maybe int, err error)
+// Filter drops files the user already has.
+type Filter func(ctx context.Context, siteName string, album *site.Album) (FilterResult, error)
+
+type FilterResult struct {
+	Album    *site.Album // what is left to fetch
+	Owned    int
+	NotVideo int
+	Maybe    []Judged // possibly owned; fetched only if still in Album
+}
+
+// Judged is a file that resembles a library entry.
+type Judged struct {
+	File site.File
+	Like string // the library entry it resembles
+	How  string
+}
 
 type Runner struct {
 	// Engine is copied for each link; Progress and Gate are set per run.
@@ -161,13 +177,13 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 	album.Files = files
 
 	if r.Filter != nil && len(album.Files) > 0 {
-		keep, owned, maybe, err := r.Filter(ctx, res.Site, album)
+		fr, err := r.Filter(ctx, res.Site, album)
 		if err != nil {
 			res.Status, res.Err = failure(ctx, err), err
 			r.done(res)
 			return
 		}
-		album, res.Owned, res.Maybe = keep, owned, maybe
+		album, res.Owned, res.NotVideo, res.Maybe = fr.Album, fr.Owned, fr.NotVideo, fr.Maybe
 	}
 	res.Files = len(album.Files)
 

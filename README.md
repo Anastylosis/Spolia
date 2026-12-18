@@ -189,6 +189,13 @@ the URL:
 spolia -i links.txt
 ```
 
+Fetch only the videos your Stash, Cove or video folder does not have yet:
+
+```bash
+spolia --missing=cove 'https://bunkr.cr/a/<id>'
+spolia --missing=~/Videos --dry-run 'https://filester.si/f/<slug>'
+```
+
 Use a password for protected albums:
 
 ```bash

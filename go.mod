@@ -3,10 +3,13 @@ module github.com/Anastylosis/Spolia
 go 1.26.3
 
 require (
+	github.com/Anastylosis/cove-go v0.2.0
+	github.com/Anastylosis/stash-go v0.11.0
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/sync v0.25.0
 	golang.org/x/term v0.47.0
+	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
 )

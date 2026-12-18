@@ -21,10 +21,31 @@ type Config struct {
 	NoResume       bool          `yaml:"no_resume"`
 	Layout         LayoutConfig  `yaml:"layout"`
 	Records        bool          `yaml:"records"`
+	Library        LibraryConfig `yaml:"library"`
 	Sites          SitesConfig   `yaml:"sites"`
 
 	// Notices are deprecation warnings for the CLI to print.
 	Notices []string `yaml:"-"`
+}
+
+// LibraryConfig says where --missing looks. Secrets are named by environment
+// variable, never stored in the file.
+type LibraryConfig struct {
+	Source string      `yaml:"source"`
+	Stash  StashConfig `yaml:"stash"`
+	Cove   CoveConfig  `yaml:"cove"`
+}
+
+type StashConfig struct {
+	URL       string `yaml:"url"`
+	APIKeyEnv string `yaml:"api_key_env"`
+}
+
+type CoveConfig struct {
+	URL         string `yaml:"url"`
+	Username    string `yaml:"username"`
+	PasswordEnv string `yaml:"password_env"`
+	APITokenEnv string `yaml:"api_token_env"`
 }
 
 type LayoutConfig struct {

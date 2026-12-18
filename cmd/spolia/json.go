@@ -33,22 +33,30 @@ type jsonError struct {
 }
 
 type linkJSON struct {
-	URL        string     `json:"url"`
-	Site       string     `json:"site,omitempty"`
-	Album      string     `json:"album,omitempty"`
-	Kind       string     `json:"kind,omitempty"`
-	Status     run.Status `json:"status"`
-	Files      int        `json:"files"`
-	Downloaded int        `json:"downloaded"`
-	Present    int        `json:"present"`
-	Failed     int        `json:"failed"`
-	Duplicates int        `json:"duplicates"`
-	Owned      int        `json:"owned"`
-	Maybe      int        `json:"maybe"`
-	Bytes      int64      `json:"bytes"`
-	Failures   []fileJSON `json:"failures,omitempty"`
-	Planned    []fileJSON `json:"planned,omitempty"`
-	Elapsed    float64    `json:"elapsedSeconds"`
+	URL        string      `json:"url"`
+	Site       string      `json:"site,omitempty"`
+	Album      string      `json:"album,omitempty"`
+	Kind       string      `json:"kind,omitempty"`
+	Status     run.Status  `json:"status"`
+	Files      int         `json:"files"`
+	Downloaded int         `json:"downloaded"`
+	Present    int         `json:"present"`
+	Failed     int         `json:"failed"`
+	Duplicates int         `json:"duplicates"`
+	Owned      int         `json:"owned"`
+	NotVideo   int         `json:"notVideo"`
+	Maybe      []maybeJSON `json:"maybe,omitempty"`
+	Bytes      int64       `json:"bytes"`
+	Failures   []fileJSON  `json:"failures,omitempty"`
+	Planned    []fileJSON  `json:"planned,omitempty"`
+	Elapsed    float64     `json:"elapsedSeconds"`
+}
+
+type maybeJSON struct {
+	Name string `json:"name"`
+	URL  string `json:"url,omitempty"`
+	Like string `json:"like"`
+	How  string `json:"how"`
 }
 
 type fileJSON struct {
@@ -90,7 +98,7 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 	out := linkJSON{
 		URL: r.Link.URL, Site: r.Site, Status: r.Status,
 		Files: r.Files, Downloaded: r.Downloaded, Present: r.Present, Failed: r.Failed,
-		Duplicates: r.Duplicates, Owned: r.Owned, Maybe: r.Maybe, Bytes: r.Bytes,
+		Duplicates: r.Duplicates, Owned: r.Owned, NotVideo: r.NotVideo, Bytes: r.Bytes,
 		Elapsed: r.Elapsed.Seconds(),
 	}
 	if r.Album != nil {
@@ -99,6 +107,9 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 			f := r.Album.Files[i]
 			out.Planned = append(out.Planned, fileJSON{Name: f.Name, Path: j.rel(p), Size: max(f.Size, 0)})
 		}
+	}
+	for _, m := range r.Maybe {
+		out.Maybe = append(out.Maybe, maybeJSON{Name: m.File.Name, URL: m.File.URL, Like: m.Like, How: m.How})
 	}
 	for _, f := range r.Failures {
 		out.Failures = append(out.Failures, fileJSON{Name: f.File.Name, Path: j.rel(f.Path), Error: f.Err.Error()})
@@ -154,9 +165,12 @@ func writeJSONError(w io.Writer, err error) {
 	e := errorJSON(err)
 	var ue usageError
 	var ce configError
+	var le libraryError
 	switch {
 	case errors.As(err, &ce):
 		e.Code = "config"
+	case errors.As(err, &le):
+		e.Code = "library"
 	case errors.As(err, &ue) || e.Code == "error":
 		e.Code = "invalid_args"
 	}

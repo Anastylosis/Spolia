@@ -42,6 +42,18 @@ layout:
 # CLI: --no-records
 records: true
 
+# The library --missing compares against. Secrets stay in environment
+# variables; only their names go here.
+# library:
+#   source: cove          # stash, cove or a folder path
+#   stash:
+#     url: http://localhost:9999
+#     api_key_env: STASH_API_KEY
+#   cove:
+#     url: http://localhost:5073
+#     username: me
+#     password_env: COVE_PASSWORD
+
 # Site-specific settings and optional credentials.
 sites:
   gofile:

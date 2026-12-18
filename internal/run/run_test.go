@@ -85,7 +85,7 @@ func TestRun(t *testing.T) {
 			}
 			return nil
 		},
-		Filter: func(_ context.Context, _ string, a *site.Album) (*site.Album, int, int, error) {
+		Filter: func(_ context.Context, _ string, a *site.Album) (FilterResult, error) {
 			keep := *a
 			keep.Files = nil
 			owned := 0
@@ -96,7 +96,7 @@ func TestRun(t *testing.T) {
 				}
 				keep.Files = append(keep.Files, f)
 			}
-			return &keep, owned, 0, nil
+			return FilterResult{Album: &keep, Owned: owned}, nil
 		},
 	}
 	links := []input.Link{

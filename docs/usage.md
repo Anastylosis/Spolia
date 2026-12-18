@@ -4,6 +4,7 @@ Technical reference for running `spolia`.
 
 - [CLI flags](#cli-flags)
 - [Several links](#several-links)
+- [Only what you are missing](#only-what-you-are-missing)
 - [Examples](#examples)
 - [Output behavior](#output-behavior)
 - [Resume behavior](#resume-behavior)
@@ -25,6 +26,9 @@ Technical reference for running `spolia`.
 | `--no-resume` | bool | false | Ignore existing `.part` files and restart downloads. |
 | `--layout` | pattern | see [Output behavior](#output-behavior) | Where files go under the output directory, for every link. |
 | `--no-records` | bool | false | Do not write `.spolia.json` source records. |
+| `--missing` | source | off | Fetch only videos your library lacks. Alone it uses the configured library; `--missing=stash`, `--missing=cove` or `--missing=DIR` choose one. See [Only what you are missing](#only-what-you-are-missing). |
+| `--maybe` | bool | false | With `--missing`, also fetch videos that only resemble a library entry. |
+| `--performer` | name | none | With `--missing`, compare near matches only against this performer's entries. |
 | `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
 | `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
 | `--kemono-thumbnails` | bool | false | Download Kemono/Pawchive thumbnails instead of original attachment files. |
@@ -78,6 +82,61 @@ Exit codes, as in FSS:
 | `0` | Every link finished with all its files present. |
 | `1` | A link failed or left files missing, or the arguments were invalid. |
 | `3` | Interrupted. |
+
+## Only What You Are Missing
+
+`--missing` compares every video of a link against your library before
+downloading, and fetches only the ones it does not find. The library is Stash,
+Cove or a plain folder:
+
+```bash
+spolia --missing 'https://bunkr.cr/a/<id>'                # the library in the config file
+spolia --missing=cove 'https://bunkr.cr/a/<id>'
+spolia --missing=~/Videos 'https://filester.si/f/<slug>'  # every video under a folder
+spolia --missing --dry-run -i links.txt                   # see what would be fetched
+```
+
+File hosts rarely publish hashes, so a remote file is judged by its name, and by
+its size when the site gives exact bytes (Bunkr rounds them, so Bunkr files are
+judged by name alone). Each video gets one of three verdicts:
+
+| Verdict | When | Fetched |
+|---|---|---|
+| owned | Same byte size as a library file, or the same title once both are normalised | no |
+| maybe | A truncation, extra or dropped words, or every word of the name present in one entry | only with `--maybe` |
+| missing | Nothing in the library resembles it | yes |
+
+Normalising lowercases, strips accents, punctuation, bracketed tags, site names,
+resolution and format markers (`1080p`, `mp4`), leading dates, the random upload
+IDs some hosts append, and a leading performer name the library knows. There is
+deliberately no fuzzy similarity score: near-identical titles are often
+different releases (`Part 1`, `Part 2`), so anything short of an exact match is
+`maybe`, never owned. Each `maybe` is printed with the entry it resembles so you
+can decide; `--maybe` fetches them all.
+
+`--performer NAME` limits the `maybe` candidates to that performer's entries,
+which removes look-alike titles from everyone else. Use it when an album
+belongs to one performer. Owned matches still check the whole library, so a
+file whose scene lacks the performer tag still counts as owned.
+
+`--missing` judges videos only: other files (images, archives) are left out and
+counted. For a folder library, a video's `.spolia.json` record adds the name the
+site gave it, so a file renamed after download is still recognised.
+
+The library is read once per run. Configure it in the config file:
+
+```yaml
+library:
+  stash:
+    url: http://localhost:9999
+    api_key_env: STASH_API_KEY    # name of the variable holding the key
+  cove:
+    url: http://localhost:5073
+    username: me
+    password_env: COVE_PASSWORD   # or api_token_env: COVE_TOKEN
+  # source: stash                 # which one --missing uses; default cove if
+                                  # cove.url is set, else stash
+```
 
 ## Examples
 

@@ -12,7 +12,7 @@ so one script can read both.
 Link line:
 
 ```json
-{"formatVersion":1,"command":"download","type":"link","ok":true,"result":{"url":"https://bunkr.cr/a/abc","site":"bunkr","album":"Trip","kind":"host","status":"done","files":12,"downloaded":10,"present":2,"failed":0,"duplicates":0,"owned":0,"maybe":0,"bytes":1288490188,"elapsedSeconds":84.2},"error":null}
+{"formatVersion":1,"command":"download","type":"link","ok":true,"result":{"url":"https://bunkr.cr/a/abc","site":"bunkr","album":"Trip","kind":"host","status":"done","files":12,"downloaded":10,"present":2,"failed":0,"duplicates":0,"owned":0,"notVideo":0,"bytes":1288490188,"elapsedSeconds":84.2},"error":null}
 ```
 
 Summary line, always last:
@@ -40,7 +40,9 @@ Summary line, always last:
 | `files` | Files this link set out to fetch, after the skips below. |
 | `downloaded`, `present`, `failed` | Of those: fetched now, already complete on disk, failed. |
 | `duplicates` | Files skipped because an earlier link of the run already had them. |
-| `owned`, `maybe` | Files skipped by `--missing` as in the library, or possibly in it. |
+| `owned` | Videos `--missing` found in the library. |
+| `notVideo` | Files `--missing` left out because it judges videos only. |
+| `maybe` | Videos that resemble a library entry: `name`, `url` (their page), `like` (the entry) and `how`. Fetched only with `--maybe`. |
 | `bytes` | Bytes written by this run. |
 | `failures` | Files that failed: `name`, `path` (relative to the output directory), `error`. |
 | `planned` | With `--dry-run`: every file's `name`, planned `path` and `size`. |
@@ -60,6 +62,7 @@ Summary line, always last:
 |---|---|
 | `invalid_args` | Bad flag, argument, link file line or layout pattern. |
 | `config` | The config file could not be read. |
+| `library` | `--missing` could not read the library (Stash or Cove unreachable, a folder that does not exist). |
 | `unsupported_url` | No handler matches the link. |
 | `not_found` | The album, file or creator does not exist. |
 | `auth_required` | A password, token or account is needed. |

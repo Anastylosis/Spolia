@@ -53,6 +53,10 @@ sites:
 | `no_resume` | bool | false | Disable `.part` resume behavior. CLI: `--no-resume`. |
 | `layout.host` | string | `{site}/{album}/{folder}/{file}` | Where file host downloads go. CLI: `--layout` sets both patterns. See [usage.md](usage.md#output-behavior). |
 | `layout.creator` | string | `{site}/{creator}/{file}` | Where creator page downloads go. |
+| `library.source` | string | cove if `library.cove.url` is set, else stash | What a bare `--missing` compares against: `stash`, `cove` or a folder path. |
+| `library.stash.url`, `library.stash.api_key_env` | string | empty | Stash server, and the name of the environment variable holding its API key. |
+| `library.cove.url`, `library.cove.username` | string | empty | Cove server and user. |
+| `library.cove.password_env`, `library.cove.api_token_env` | string | empty | Names of the environment variables holding the Cove password, or an API token (used when no username is set). |
 | `records` | bool | true | Write a `.spolia.json` source record beside each file. CLI: `--no-records`. |
 | `sites.gofile.account_token` | string | empty | Optional Gofile account token. Env: `SPOLIA_GOFILE_TOKEN`, `GOFILE_TOKEN`. |
 
