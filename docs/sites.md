@@ -127,8 +127,9 @@ Notes:
 Filename pattern:
 
 ```text
-YYMMDD_N.ext
-YYMMDD_reel_N.ext
+YYMMDD_<shortcode>.ext
+YYMMDD_<shortcode>_<N>.ext      (carousel posts, N = place in the carousel)
+YYMMDD_reel_<shortcode>.ext
 ```
 
 ## Kemono / Pawchive

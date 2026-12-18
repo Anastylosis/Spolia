@@ -82,13 +82,12 @@ func (i *Instagram) resolveProfile(ctx context.Context, username string, seen fu
 		URL:  i.baseURL() + "/" + username + "/",
 		Kind: site.KindCreator,
 	}
-	dateCounts := make(map[string]int)
 	seenPosts := make(map[string]struct{})
 
 	conn := user.timeline()
 	stopped := site.AllSeen(seen, conn.postIDs())
 	if !stopped {
-		i.addConnection(album, conn, dateCounts, seenPosts)
+		i.addConnection(album, conn, seenPosts)
 	}
 
 	for page := 0; !stopped && conn.PageInfo.HasNextPage && conn.PageInfo.EndCursor != ""; page++ {
@@ -103,7 +102,7 @@ func (i *Instagram) resolveProfile(ctx context.Context, username string, seen fu
 		if stopped = site.AllSeen(seen, conn.postIDs()); stopped {
 			break
 		}
-		i.addConnection(album, conn, dateCounts, seenPosts)
+		i.addConnection(album, conn, seenPosts)
 	}
 
 	album.StoppedEarly = stopped
@@ -140,11 +139,10 @@ func (i *Instagram) resolveReel(ctx context.Context, shortcode string) (*site.Al
 		URL:  i.baseURL() + "/" + username + "/",
 		Kind: site.KindCreator,
 	}
-	dateCounts := make(map[string]int)
 	seenPosts := make(map[string]struct{})
 
 	conn := user.timeline()
-	found := i.addMatchingReel(album, conn, dateCounts, seenPosts, shortcode)
+	found := i.addMatchingReel(album, conn, seenPosts, shortcode)
 	for page := 0; !found && conn.PageInfo.HasNextPage && conn.PageInfo.EndCursor != ""; page++ {
 		if page >= maxTimelinePageCount {
 			return nil, fmt.Errorf("instagram: %w: pagination exceeded %d pages", site.ErrSiteChanged, maxTimelinePageCount)
@@ -154,7 +152,7 @@ func (i *Instagram) resolveReel(ctx context.Context, shortcode string) (*site.Al
 			return nil, err
 		}
 		conn = next.Data.User.EdgeOwnerToTimelineMedia
-		found = i.addMatchingReel(album, conn, dateCounts, seenPosts, shortcode)
+		found = i.addMatchingReel(album, conn, seenPosts, shortcode)
 	}
 	if !found {
 		return nil, fmt.Errorf("instagram: %w: reel %s was not found in %s", site.ErrNotFound, shortcode, username)
@@ -165,10 +163,10 @@ func (i *Instagram) resolveReel(ctx context.Context, shortcode string) (*site.Al
 	return album, nil
 }
 
-func (i *Instagram) addMatchingReel(album *site.Album, conn mediaConnection, dateCounts map[string]int, seenPosts map[string]struct{}, shortcode string) bool {
+func (i *Instagram) addMatchingReel(album *site.Album, conn mediaConnection, seenPosts map[string]struct{}, shortcode string) bool {
 	for _, edge := range conn.Edges {
 		if edge.Node.shortcode() == shortcode {
-			i.addPost(album, edge.Node, dateCounts, seenPosts, "reel", "/reel/", shortcode)
+			i.addPost(album, edge.Node, seenPosts, "reel", "/reel/", shortcode)
 			return true
 		}
 	}
@@ -183,13 +181,13 @@ func (c mediaConnection) postIDs() []string {
 	return ids
 }
 
-func (i *Instagram) addConnection(album *site.Album, conn mediaConnection, dateCounts map[string]int, seenPosts map[string]struct{}) {
+func (i *Instagram) addConnection(album *site.Album, conn mediaConnection, seenPosts map[string]struct{}) {
 	for _, edge := range conn.Edges {
-		i.addPost(album, edge.Node, dateCounts, seenPosts, "", "/p/", "")
+		i.addPost(album, edge.Node, seenPosts, "", "/p/", "")
 	}
 }
 
-func (i *Instagram) addPost(album *site.Album, post mediaNode, dateCounts map[string]int, seenPosts map[string]struct{}, nameMarker, linkPath, shortcodeFallback string) {
+func (i *Instagram) addPost(album *site.Album, post mediaNode, seenPosts map[string]struct{}, nameMarker, linkPath, shortcodeFallback string) {
 	postID := post.mediaID(shortcodeFallback)
 	if postID == "" {
 		return
@@ -221,9 +219,16 @@ func (i *Instagram) addPost(album *site.Album, post mediaNode, dateCounts map[st
 			continue
 		}
 		ext := item.extension()
-		dateCounts[date]++
 		id := postID + ":" + item.mediaID(strconv.Itoa(index+1))
-		name := fileName(date, nameMarker, dateCounts[date], ext)
+		key := shortcode
+		if key == "" {
+			key = postID
+		}
+		number := 0
+		if len(media) > 1 {
+			number = index + 1
+		}
+		name := fileName(date, nameMarker, key, number, ext)
 
 		album.Files = append(album.Files, site.File{
 			ID:   id,
@@ -497,11 +502,18 @@ func instagramPathParts(rawURL string) ([]string, bool) {
 	return strings.Split(strings.Trim(u.Path, "/"), "/"), true
 }
 
-func fileName(date, marker string, number int, ext string) string {
+// fileName is the post's date, its shortcode, and the item's place in a
+// carousel; none of them shift when the account posts again.
+func fileName(date, marker, key string, number int, ext string) string {
+	parts := []string{date}
 	if marker != "" {
-		return fmt.Sprintf("%s_%s_%d%s", date, marker, number, ext)
+		parts = append(parts, marker)
 	}
-	return fmt.Sprintf("%s_%d%s", date, number, ext)
+	parts = append(parts, key)
+	if number > 0 {
+		parts = append(parts, strconv.Itoa(number))
+	}
+	return strings.Join(parts, "_") + ext
 }
 
 func extractReelOwner(page, shortcode string) string {

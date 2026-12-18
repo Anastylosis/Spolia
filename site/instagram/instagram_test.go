@@ -142,7 +142,7 @@ func TestResolve_ProfileWithPagination(t *testing.T) {
 		t.Errorf("album Name = %q, want salmahayek", album.Name)
 	}
 
-	wantNames := []string{"240102_1.jpg", "240102_2.jpg", "240102_3.mp4", "240103_1.mp4"}
+	wantNames := []string{"240102_ABC1.jpg", "240102_ABC2_1.jpg", "240102_ABC2_2.mp4", "240103_ABC3.mp4"}
 	if len(album.Files) != len(wantNames) {
 		t.Fatalf("len(files) = %d, want %d", len(album.Files), len(wantNames))
 	}
@@ -230,8 +230,8 @@ func TestResolve_Reel(t *testing.T) {
 	if len(album.Files) != 1 {
 		t.Fatalf("len(files) = %d, want 1", len(album.Files))
 	}
-	if album.Files[0].Name != "240102_reel_1.mp4" {
-		t.Errorf("file name = %q, want 240102_reel_1.mp4", album.Files[0].Name)
+	if album.Files[0].Name != "240102_reel_REEL1.mp4" {
+		t.Errorf("file name = %q, want 240102_reel_REEL1.mp4", album.Files[0].Name)
 	}
 	if len(album.PostLinks) != 1 || album.PostLinks[0] != ts.URL+"/reel/REEL1/" {
 		t.Errorf("PostLinks = %#v", album.PostLinks)
@@ -353,5 +353,31 @@ func TestDownloadRequestMissingLink(t *testing.T) {
 	_, err := i.DownloadRequest(context.Background(), site.File{ID: "missing"})
 	if err == nil || !strings.Contains(err.Error(), "no download link") {
 		t.Fatalf("expected missing link error, got %v", err)
+	}
+}
+
+// A new post on the same day must not change any other post's file name, or
+// a new file could take an old one's name and be skipped as already there.
+func TestNamesDoNotShift(t *testing.T) {
+	i := &Instagram{BaseURL: "https://www.instagram.com"}
+	mk := func(edges ...any) mediaConnection {
+		var c mediaConnection
+		data, _ := json.Marshal(map[string]any{"edges": edges})
+		_ = json.Unmarshal(data, &c)
+		return c
+	}
+	old := mediaEdgeJSON("p1", "OLD1", "GraphImage", 1704153600, "https://cdn.example/old.jpg", "")
+	fresh := mediaEdgeJSON("p2", "NEW1", "GraphImage", 1704160000, "https://cdn.example/new.jpg", "")
+
+	before := &site.Album{}
+	i.addConnection(before, mk(old), map[string]struct{}{})
+	after := &site.Album{}
+	i.addConnection(after, mk(fresh, old), map[string]struct{}{})
+
+	if before.Files[0].Name != after.Files[1].Name {
+		t.Errorf("old post's name changed from %q to %q", before.Files[0].Name, after.Files[1].Name)
+	}
+	if after.Files[0].Name == after.Files[1].Name {
+		t.Error("two posts got the same name")
 	}
 }
