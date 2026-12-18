@@ -94,6 +94,9 @@ func TestResolveAlbum(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Album(t, b, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return b.Resolve(context.Background(), "https://bunkr.cr/a/Z64Hzaqy", site.Options{})
+	})
 
 	if album.ID != "Z64Hzaqy" {
 		t.Errorf("album ID = %q, want %q", album.ID, "Z64Hzaqy")

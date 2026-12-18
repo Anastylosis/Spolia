@@ -38,6 +38,9 @@ func TestResolve(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Contract(t, c, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return c.Resolve(context.Background(), "https://creator.example/u/jane", site.Options{})
+	})
 
 	if album.Name != "Jane" || len(album.Files) != 3 || len(album.PostLinks) != 2 {
 		t.Fatalf("album = %+v", album)

@@ -63,6 +63,9 @@ func TestResolveAlbum(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Album(t, tr, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return tr.Resolve(context.Background(), "https://turbo.cr/a/testalbum", site.Options{})
+	})
 
 	if album.ID != "testalbum" {
 		t.Errorf("album ID = %q, want %q", album.ID, "testalbum")

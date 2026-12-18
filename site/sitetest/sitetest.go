@@ -133,3 +133,25 @@ func Downloads(t testing.TB, s site.Site, album *site.Album) {
 		}
 	}
 }
+
+// StableIDs checks that resolving the same link twice gives the same file
+// IDs; --new and the state rely on it.
+func StableIDs(t testing.TB, resolve func() (*site.Album, error)) {
+	t.Helper()
+	a, err := resolve()
+	if err != nil {
+		t.Fatalf("first resolve: %v", err)
+	}
+	b, err := resolve()
+	if err != nil {
+		t.Fatalf("second resolve: %v", err)
+	}
+	if len(a.Files) != len(b.Files) {
+		t.Fatalf("resolved %d files, then %d", len(a.Files), len(b.Files))
+	}
+	for i := range a.Files {
+		if a.Files[i].ID != b.Files[i].ID {
+			t.Errorf("file %d: ID %q, then %q", i, a.Files[i].ID, b.Files[i].ID)
+		}
+	}
+}

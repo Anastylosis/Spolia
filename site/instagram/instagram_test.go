@@ -125,6 +125,9 @@ func TestResolve_ProfileWithPagination(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Contract(t, i, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return i.Resolve(context.Background(), "https://www.instagram.com/salmahayek/", site.Options{})
+	})
 	if !sawProfile || !sawTimeline {
 		t.Fatalf("expected profile and timeline endpoints to be called")
 	}

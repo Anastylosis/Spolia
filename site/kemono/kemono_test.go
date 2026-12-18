@@ -127,6 +127,9 @@ func TestResolve(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Contract(t, k, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return k.Resolve(context.Background(), "https://kemono.cr/patreon/user/11111111", site.Options{})
+	})
 
 	if album.ID != "patreon-11111111" {
 		t.Errorf("album ID = %q, want patreon-11111111", album.ID)

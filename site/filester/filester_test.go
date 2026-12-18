@@ -74,6 +74,9 @@ func TestResolve_SinglePage(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Album(t, f, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return f.Resolve(context.Background(), "https://filester.si/f/testalbum", site.Options{})
+	})
 
 	if album.Name != "Test Album" {
 		t.Errorf("album Name = %q, want %q", album.Name, "Test Album")

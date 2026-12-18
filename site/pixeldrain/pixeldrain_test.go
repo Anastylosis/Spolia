@@ -71,6 +71,9 @@ func TestResolve(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Contract(t, p, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return p.Resolve(context.Background(), "https://pixeldrain.com/l/testlist", site.Options{})
+	})
 
 	if album.ID != "testlist" {
 		t.Errorf("album ID = %q, want %q", album.ID, "testlist")

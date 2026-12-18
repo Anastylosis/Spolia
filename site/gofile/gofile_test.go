@@ -104,6 +104,9 @@ func TestResolve_Folder(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Contract(t, g, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return g.Resolve(context.Background(), "https://gofile.io/d/testfolder", site.Options{})
+	})
 
 	if album.Name != "My Album" {
 		t.Errorf("album Name = %q, want %q", album.Name, "My Album")

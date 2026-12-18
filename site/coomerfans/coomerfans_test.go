@@ -63,6 +63,9 @@ func TestResolveCreator(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	sitetest.Contract(t, c, album)
+	sitetest.StableIDs(t, func() (*site.Album, error) {
+		return c.Resolve(context.Background(), "https://coomerfans.com/u/onlyfans/369641/u211468182", site.Options{})
+	})
 
 	if album.ID != "onlyfans-369641" {
 		t.Errorf("album ID = %q, want onlyfans-369641", album.ID)

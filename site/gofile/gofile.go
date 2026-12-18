@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,7 +92,21 @@ func collectFiles(data *contentsData, folder string, album *site.Album) {
 		return
 	}
 
-	for _, child := range data.Children {
+	// Children is a JSON object, so sort it: the order decides which of two
+	// same-named files gets the " (2)".
+	keys := make([]string, 0, len(data.Children))
+	for k := range data.Children {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := data.Children[keys[i]], data.Children[keys[j]]
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.ID < b.ID
+	})
+	for _, k := range keys {
+		child := data.Children[k]
 		switch child.Type {
 		case "file":
 			addFile(child.ID, child.Name, child.Size, child.Link, folder, album)
