@@ -93,7 +93,7 @@ func TestResolveAlbum(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	sitetest.Contract(t, b, album)
+	sitetest.Album(t, b, album)
 
 	if album.ID != "Z64Hzaqy" {
 		t.Errorf("album ID = %q, want %q", album.ID, "Z64Hzaqy")

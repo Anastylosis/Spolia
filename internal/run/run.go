@@ -62,9 +62,9 @@ type Events interface {
 type Filter func(ctx context.Context, siteName string, album *site.Album) (FilterResult, error)
 
 type FilterResult struct {
-	Album    *site.Album // what is left to fetch
-	Owned    int
-	Maybe    []Judged // possibly owned; fetched only if still in Album
+	Album *site.Album // what is left to fetch
+	Owned int
+	Maybe []Judged // possibly owned; fetched only if still in Album
 }
 
 // Judged is a file that resembles a library entry.
