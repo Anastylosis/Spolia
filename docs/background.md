@@ -2,8 +2,10 @@
 
 Spolia is a command-line downloader, not a resident daemon. To keep an album or
 Instagram profile up to date, schedule Spolia to run periodically with the same URL
-list. Existing complete files are skipped, partial files are resumed, and newly
-discovered files are downloaded.
+list. The recipes below pass `--new`: Spolia then fetches only files no earlier
+run fetched, even after you moved them into your library, and creator listings
+stop at the posts the last run saw (see [state.md](state.md)). Partial files are
+resumed.
 
 This works well for public album, creator, and Instagram profile URLs. For
 Instagram profile URLs, Spolia downloads public media returned by the profile feed,
@@ -51,7 +53,7 @@ LOCK="/tmp/spolia-sync.lock"
 exec 9>"$LOCK"
 flock -n 9 || exit 0
 
-xargs spolia --output "$OUT" --concurrency 1 --request-delay 2s < "$URLS"
+spolia --new --output "$OUT" --concurrency 1 --request-delay 2s -i "$URLS"
 ```
 
 Create `~/.config/systemd/user/spolia-sync.service`:
@@ -126,7 +128,7 @@ if ! mkdir "$LOCKDIR" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCKDIR"' EXIT
 
-xargs spolia --output "$OUT" --concurrency 1 --request-delay 2s < "$URLS"
+spolia --new --output "$OUT" --concurrency 1 --request-delay 2s -i "$URLS"
 ```
 
 Create `~/Library/LaunchAgents/com.local.spolia-sync.plist`:
@@ -206,7 +208,7 @@ if (Test-Path $Lock) {
 
 New-Item -ItemType File -Path $Lock -Force | Out-Null
 try {
-    spolia --output $Out --concurrency 1 --request-delay 2s @Urls
+    spolia --new --output $Out --concurrency 1 --request-delay 2s @Urls
 }
 finally {
     Remove-Item $Lock -Force -ErrorAction SilentlyContinue
@@ -249,8 +251,9 @@ Get-ScheduledTaskInfo -TaskName "Spolia Sync"
   other sites that rate limit guest traffic.
 - Increase the interval, for example to 1 to 6 hours, if a site starts returning
   rate-limit or authentication errors.
-- Keep using the same output directory. This lets Spolia skip files it already
-  downloaded.
+- `--new` remembers fetched files in the state, so moving them out of the output
+  directory is fine. Add `--full` to an occasional run to catch old posts a
+  site adds late.
 - Do not use `--dry-run` in scheduled jobs unless you only want logs.
 - If the scheduler cannot find `spolia`, replace `spolia` in the wrapper script with
   the absolute path from `which spolia` on Linux/macOS or `Get-Command spolia` on

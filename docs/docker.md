@@ -58,7 +58,7 @@ The `--user` flag avoids root-owned files on Linux bind mounts.
 
 ## Config Volume
 
-The image does not set a custom `XDG_CONFIG_HOME`, so either mount the expected home config path or set `XDG_CONFIG_HOME` yourself.
+The image sets `XDG_CONFIG_HOME=/config`, so Spolia reads `/config/spolia/config.yaml`.
 
 Recommended pattern:
 
@@ -68,7 +68,6 @@ cp config.example.yaml config/spolia/config.yaml
 
 docker run --rm \
   --user "$(id -u):$(id -g)" \
-  -e XDG_CONFIG_HOME=/config \
   -v "$PWD/config:/config" \
   -v "$PWD/downloads:/data" \
   -w /data \
@@ -80,6 +79,23 @@ Spolia will read:
 
 ```text
 /config/spolia/config.yaml
+```
+
+## State Volume
+
+The state that `--new` relies on lives in `/state/spolia/state.db`
+(`XDG_DATA_HOME=/state`). Without a mount it is lost when the container
+exits, and every run starts from nothing. Mount it for scheduled runs:
+
+```bash
+mkdir -p state downloads
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  -v "$PWD/state:/state" \
+  -v "$PWD/downloads:/data" \
+  -w /data \
+  ghcr.io/anastylosis/spolia:latest \
+  --new -i /data/links.txt
 ```
 
 ## Credentials

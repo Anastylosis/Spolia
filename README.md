@@ -195,6 +195,12 @@ the URL:
 spolia -i links.txt
 ```
 
+Fetch only what is new since the last run, even after you moved the files:
+
+```bash
+spolia --new -i creators.txt
+```
+
 Fetch only the videos your Stash, Cove or video folder does not have yet:
 
 ```bash
@@ -276,6 +282,7 @@ See [docs/configuration.md](docs/configuration.md) for every config key and cred
 | [docs/json-output.md](docs/json-output.md) | `--format json` lines for scripts |
 | [docs/configuration.md](docs/configuration.md) | Config file reference, environment variables, credential precedence |
 | [docs/sites.md](docs/sites.md) | Supported sites, URL patterns, site-specific notes |
+| [docs/state.md](docs/state.md) | What Spolia remembers between runs, and how `--new` uses it |
 | [docs/records.md](docs/records.md) | The `.spolia.json` source record written beside each file |
 | [docs/background.md](docs/background.md) | Periodic background runs on Linux, macOS, and Windows |
 | [docs/docker.md](docs/docker.md) | Docker image tags, volumes, config, credentials |

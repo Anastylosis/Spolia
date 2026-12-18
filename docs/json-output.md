@@ -12,7 +12,7 @@ so one script can read both.
 Link line:
 
 ```json
-{"formatVersion":1,"command":"download","type":"link","ok":true,"result":{"url":"https://bunkr.cr/a/abc","site":"bunkr","album":"Trip","kind":"host","status":"done","files":12,"downloaded":10,"present":2,"failed":0,"duplicates":0,"owned":0,"bytes":1288490188,"elapsedSeconds":84.2},"error":null}
+{"formatVersion":1,"command":"download","type":"link","ok":true,"result":{"url":"https://bunkr.cr/a/abc","site":"bunkr","album":"Trip","kind":"host","status":"done","files":12,"downloaded":10,"present":2,"failed":0,"duplicates":0,"before":0,"excluded":0,"owned":0,"bytes":1288490188,"elapsedSeconds":84.2},"error":null}
 ```
 
 Summary line, always last:
@@ -40,6 +40,9 @@ Summary line, always last:
 | `files` | Files this link set out to fetch, after the skips below. |
 | `downloaded`, `present`, `failed` | Of those: fetched now, already complete on disk, failed. |
 | `duplicates` | Files skipped because an earlier link of the run already had them. |
+| `before` | Files `--new` skipped because an earlier run fetched them. |
+| `excluded` | Files outside `--since`, `--until` or `--type`. |
+| `stateError` | Present when the state could not be updated; the downloads still count. |
 | `owned` | Videos `--missing` found in the library. |
 | `maybe` | Videos that resemble a library entry: `name`, `url` (their page), `like` (the entry) and `how`. Fetched only with `--maybe`. |
 | `bytes` | Bytes written by this run. |

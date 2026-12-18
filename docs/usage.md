@@ -5,6 +5,7 @@ Technical reference for running `spolia`.
 - [CLI flags](#cli-flags)
 - [Several links](#several-links)
 - [Only what you are missing](#only-what-you-are-missing)
+- [Only what is new](#only-what-is-new)
 - [Examples](#examples)
 - [Output behavior](#output-behavior)
 - [Resume behavior](#resume-behavior)
@@ -29,6 +30,12 @@ Technical reference for running `spolia`.
 | `--missing` | source | off | Fetch only videos your library lacks. Alone it uses the configured library; `--missing=stash`, `--missing=cove` or `--missing=DIR` choose one. See [Only what you are missing](#only-what-you-are-missing). |
 | `--maybe` | bool | false | With `--missing`, also fetch videos that only resemble a library entry. |
 | `--performer` | name | none | With `--missing`, compare near matches only against this performer's entries. |
+| `--new` | bool | false | Skip files any earlier run fetched, even if they have moved, and stop creator listings at posts seen before. See [Only what is new](#only-what-is-new). |
+| `--full` | bool | false | With `--new`, walk every creator listing to the end. |
+| `--since`, `--until` | date | none | Only creator posts from / up to and including this date (`2025-03-05`). Files without a post date are kept. |
+| `--type` | list | all | Only these kinds of file: `video`, `image`, `other`, comma-separated. |
+| `--state` | path | data folder | The [state](state.md) file. Config: `state`. |
+| `--no-state` | bool | false | Neither read nor write the state for this run. |
 | `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
 | `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
 | `--thumbnails` | bool | false | Download previews instead of originals from creator sites that have them: Kemono/Pawchive thumbnails and Redgifs posters. Preview files get their own names (` (thumbnail)` before the extension), so they never stand in for the originals. `--kemono-thumbnails` still works as an alias. |
@@ -138,6 +145,26 @@ library:
   # source: stash                 # which one --missing uses; default cove if
                                   # cove.url is set, else stash
 ```
+
+## Only What Is New
+
+Spolia remembers every file it fetched in a small [state](state.md) database.
+`--new` skips them all, even after they have moved out of the download folder:
+
+```bash
+spolia --new -i creators.txt                     # each run fetches only what is new
+spolia --new --since 2025-01-01 --type video \
+  'https://kemono.cr/patreon/user/<id>'          # videos from posts of 2025 on
+spolia --new --full -i creators.txt              # also look past the early stop
+```
+
+On creator pages `--new` also stops listing once it reaches a page of posts an
+earlier run already listed, so a run with nothing new takes a second, not the
+whole listing. It does so only after a clean earlier run with the same
+filters; [state.md](state.md#--new) explains when, and why `--full` is worth
+running now and then.
+
+`--since`, `--until` and `--type` work without `--new` too.
 
 ## Examples
 
