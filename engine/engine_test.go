@@ -64,7 +64,7 @@ func TestEngine_Download_BasicAlbum(t *testing.T) {
 		t.Fatalf("Download: %v", err)
 	}
 
-	albumDir := filepath.Join(dir, "Test Album")
+	albumDir := filepath.Join(dir, "mock", "Test Album")
 	for _, f := range []string{"a.txt", "b.txt", "c.txt"} {
 		data, err := os.ReadFile(filepath.Join(albumDir, f))
 		if err != nil {
@@ -267,10 +267,10 @@ func TestEngine_Download_PartialFailure(t *testing.T) {
 	}
 
 	// Good files should still be downloaded
-	if _, err := os.Stat(filepath.Join(dir, "album", "good1.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "mock", "album", "good1.txt")); err != nil {
 		t.Error("good1.txt should exist")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "album", "good2.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "mock", "album", "good2.txt")); err != nil {
 		t.Error("good2.txt should exist")
 	}
 
@@ -339,7 +339,7 @@ func TestEngine_Download_CreatesAlbumDirectory(t *testing.T) {
 		t.Fatalf("Download: %v", err)
 	}
 
-	info, err := os.Stat(filepath.Join(dir, "My Great Album"))
+	info, err := os.Stat(filepath.Join(dir, "mock", "My Great Album"))
 	if err != nil {
 		t.Fatalf("album directory not created: %v", err)
 	}
@@ -373,13 +373,60 @@ func TestEngine_Download_SanitizesFilenames(t *testing.T) {
 		t.Fatalf("Download: %v", err)
 	}
 
-	expected := filepath.Join(dir, "album", "file_with_bad_chars.txt")
+	expected := filepath.Join(dir, "mock", "album", "file_with_bad_chars.txt")
 	if _, err := os.Stat(expected); err != nil {
-		entries, _ := os.ReadDir(filepath.Join(dir, "album"))
+		entries, _ := os.ReadDir(filepath.Join(dir, "mock", "album"))
 		names := make([]string, len(entries))
 		for i, e := range entries {
 			names[i] = e.Name()
 		}
 		t.Errorf("expected sanitized file at %s, dir contents: %v", expected, names)
+	}
+}
+
+func TestEngine_Download_LayoutFoldersAndRecords(t *testing.T) {
+	files := map[string]string{"a": "aaa", "b": "bbbb", "c": "cc"}
+	ts := newMultiFileServer(files)
+	defer ts.Close()
+
+	dir := t.TempDir()
+	e := &Engine{OutputDir: dir, Retry: RetryPolicy{BaseDelay: time.Millisecond}, Records: true}
+	s := &mockSite{serverURL: ts.URL, concurrency: 2}
+	album := &site.Album{
+		ID:   "x",
+		Name: "Trip",
+		URL:  "https://example.test/a/x",
+		Files: []site.File{
+			{ID: "a", Name: "clip.mp4", Size: 3, URL: "https://example.test/f/a", Ref: "secret-link"},
+			{ID: "b", Name: "clip.mp4", Size: 4},
+			{ID: "c", Name: "clip.mp4", Size: 2, Folder: "Day 1"},
+		},
+	}
+	if err := e.Download(context.Background(), s, album); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+
+	for rel, want := range map[string]string{
+		"mock/Trip/clip.mp4":       "aaa",
+		"mock/Trip/clip (2).mp4":   "bbbb",
+		"mock/Trip/Day 1/clip.mp4": "cc",
+	} {
+		got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+		if err != nil || string(got) != want {
+			t.Errorf("%s = %q, %v; want %q", rel, got, err, want)
+		}
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, "mock", "Trip", "clip.mp4.spolia.json"))
+	if err != nil {
+		t.Fatalf("read record: %v", err)
+	}
+	if strings.Contains(string(data), "secret-link") {
+		t.Error("record leaks File.Ref")
+	}
+	for _, want := range []string{`"site": "mock"`, `"url": "https://example.test/f/a"`, `"url": "https://example.test/a/x"`, `"size": 3`} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("record lacks %s:\n%s", want, data)
+		}
 	}
 }

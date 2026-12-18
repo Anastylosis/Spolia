@@ -15,6 +15,7 @@ import (
 
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/config"
+	"github.com/Anastylosis/Spolia/layout"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
 	sitekemono "github.com/Anastylosis/Spolia/site/kemono"
@@ -49,6 +50,8 @@ func main() {
 	f.String("request-delay", "", "delay between requests (e.g. 5s)")
 	f.String("password", "", "album password")
 	f.Bool("no-resume", false, "don't resume partial downloads")
+	f.String("layout", "", "where files go under the output directory, e.g. '{site}/{album}/{file}'")
+	f.Bool("no-records", false, "don't write a .spolia.json source record beside each file")
 	f.Bool("dry-run", false, "list files without downloading")
 	f.Bool("kemono-thumbnails", false, "download Kemono thumbnails instead of original attachment files")
 	f.CountP("debug", "d", "debug output to stderr (repeat for more)")
@@ -91,6 +94,15 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	if v, _ := cmd.Flags().GetBool("no-resume"); v {
 		cfg.NoResume = true
+	}
+	if v, _ := cmd.Flags().GetString("layout"); v != "" {
+		cfg.Layout = config.LayoutConfig{Host: v, Creator: v}
+	}
+	if v, _ := cmd.Flags().GetBool("no-records"); v {
+		cfg.Records = false
+	}
+	if err := (layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator}).Validate(); err != nil {
+		return err
 	}
 
 	password, _ := cmd.Flags().GetString("password")
@@ -137,6 +149,9 @@ func processURL(ctx context.Context, cfg *config.Config, url, password string, d
 	if err != nil {
 		return mapSiteError(err)
 	}
+	if album.URL == "" {
+		album.URL = url
+	}
 
 	label := album.Name
 	if label == "" {
@@ -159,6 +174,8 @@ func processURL(ctx context.Context, cfg *config.Config, url, password string, d
 		Progress:      progress,
 		HTTPClient:    cliHTTPClient(),
 		NoResume:      cfg.NoResume,
+		Layout:        layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator},
+		Records:       cfg.Records,
 	}
 
 	return e.Download(ctx, s, album)

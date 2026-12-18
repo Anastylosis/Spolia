@@ -95,16 +95,41 @@ spolia --concurrency 1 --request-delay 5s 'https://gofile.io/d/<id>'
 
 ## Output Behavior
 
-Spolia creates an album directory when the resolver returns an album/archive name:
+Files are placed under the output directory by a layout pattern. The defaults:
 
-```text
-downloads/
-  gofile-folder-name/
-    file1.mp4
-    file2.jpg
+| Link | Pattern | Example |
+|---|---|---|
+| File host album or file | `{site}/{album}/{folder}/{file}` | `bunkr/Trip/clip.mp4` |
+| Creator page or post | `{site}/{creator}/{file}` | `kemono/patreon-123-jane/2025-03-05 - Title - 1 - 01 - a.jpg` |
+
+Creator handlers already start each filename with the post date, so the default
+creator pattern does not add it again.
+
+Tokens:
+
+| Token | Value |
+|---|---|
+| `{site}` | handler name, such as `bunkr` |
+| `{album}` | album or folder name from the site |
+| `{creator}` | creator name, for creator pages |
+| `{folder}` | the file's folder inside the album, for hosts with nested folders; must be a whole part of the path on its own |
+| `{post_id}`, `{post_title}`, `{post_date}` | the creator post's ID, title and date (`2006-01-02`) |
+| `{file}` | the filename; required, in the last part |
+| `{id}` | the file's ID on the site |
+
+A part whose tokens are all empty is left out, so an album without a name puts
+its files straight into `{site}/`. Inside a part, an empty token also drops one
+neighbouring separator (`_`, `-`, space or `.`): `{post_date}_{file}` becomes
+`{file}` for a file with no post date. Two files that would land on the same
+path get ` (2)`, ` (3)` and so on before the extension.
+
+Set the patterns in the config file (`layout.host`, `layout.creator`) or pass
+one pattern for every link with `--layout`:
+
+```bash
+spolia --layout '{album}/{file}' 'https://bunkr.cr/a/<id>'
 ```
 
-When no album name is available, files are written directly under `--output`.
 If neither `--output` nor `download_dir` is set, Spolia uses the user's Downloads
 directory, including localized XDG user-dirs on Linux.
 
@@ -121,7 +146,16 @@ For creator/archive sites that expose source posts, Spolia writes:
 post-links.txt
 ```
 
-This file is informational and contains one source post URL per line.
+This file is informational and contains one source post URL per line. It goes
+in the deepest directory that holds all of the link's files.
+
+## Source Records
+
+Beside every downloaded file Spolia writes `<file>.spolia.json`: the site, the
+album or creator page, the file's public page, its original name and size, the
+post it belongs to, and when it was fetched. Other tools read it to identify the
+file later. See [records.md](records.md) for the format. `--no-records` (or
+`records: false`) turns them off.
 
 ## Resume Behavior
 

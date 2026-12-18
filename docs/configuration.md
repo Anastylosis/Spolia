@@ -50,6 +50,9 @@ sites:
 | `concurrency` | int | site default | Max concurrent downloads. CLI: `--concurrency`. Env: `SPOLIA_CONCURRENCY`. |
 | `request_delay` | duration | site default | Delay between download requests. CLI: `--request-delay`. |
 | `no_resume` | bool | false | Disable `.part` resume behavior. CLI: `--no-resume`. |
+| `layout.host` | string | `{site}/{album}/{folder}/{file}` | Where file host downloads go. CLI: `--layout` sets both patterns. See [usage.md](usage.md#output-behavior). |
+| `layout.creator` | string | `{site}/{creator}/{file}` | Where creator page downloads go. |
+| `records` | bool | true | Write a `.spolia.json` source record beside each file. CLI: `--no-records`. |
 | `sites.gofile.account_token` | string | empty | Optional Gofile account token. Env: `SPOLIA_GOFILE_TOKEN`, `GOFILE_TOKEN`. |
 
 `download_dir` supports `~`, `$HOME`, normal environment variables, and the
@@ -102,3 +105,12 @@ Spolia was called MSD until v0.3.0. Settings from MSD keep working for now:
 - If `spolia/config.yaml` does not exist, Spolia reads the old `msd/config.yaml` from the same directory and prints a notice. Move the file to silence it.
 - `MSD_DOWNLOAD_DIR`, `MSD_CONCURRENCY` and `MSD_GOFILE_TOKEN` are read when the `SPOLIA_` variable is not set, with a notice.
 - The cached Gofile guest token is not carried over; Spolia fetches a new one.
+- Downloads now go under a `{site}/` directory. Files MSD put in `{album}/` are
+  not found there, so they would be downloaded again. To keep using MSD's
+  folders, set the old shape:
+
+  ```yaml
+  layout:
+    host: "{album}/{file}"
+    creator: "{album}/{file}"
+  ```

@@ -31,6 +31,17 @@ request_delay: 0s
 # CLI: --no-resume
 no_resume: false
 
+# Where files go under download_dir. Tokens: {site} {album} {creator} {folder}
+# {post_id} {post_title} {post_date} {file} {id}. See docs/usage.md.
+# CLI: --layout (one pattern for every link)
+layout:
+  host: "{site}/{album}/{folder}/{file}"
+  creator: "{site}/{creator}/{file}"
+
+# Write <file>.spolia.json beside each download, recording where it came from.
+# CLI: --no-records
+records: true
+
 # Site-specific settings and optional credentials.
 sites:
   gofile:

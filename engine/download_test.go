@@ -83,7 +83,7 @@ func TestDownloadFile_Basic(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 11}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 
@@ -126,7 +126,7 @@ func TestDownloadFile_SkipsCompleted(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 11}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 
@@ -149,7 +149,7 @@ func TestDownloadFile_SkipsUnknownSizeIfExists(t *testing.T) {
 	s := &mockSite{serverURL: "http://unused", concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: -1}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 
@@ -180,7 +180,7 @@ func TestDownloadFile_Resume(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 11}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 
@@ -212,7 +212,7 @@ func TestDownloadFile_NoResumeFlag(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 11}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 
@@ -244,7 +244,7 @@ func TestDownloadFile_RangeNotSatisfiable(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 11}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 
@@ -269,7 +269,7 @@ func TestDownloadFile_NotFound(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "missing", Name: "test.txt", Size: 100}
 
-	err := e.downloadFile(context.Background(), s, file, dir)
+	err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name))
 	if err == nil {
 		t.Fatal("expected error for missing file")
 	}
@@ -288,7 +288,7 @@ func TestDownloadFile_SizeMismatch(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 999}
 
-	err := e.downloadFile(context.Background(), s, file, dir)
+	err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name))
 	if err == nil {
 		t.Fatal("expected size mismatch error")
 	}
@@ -329,7 +329,7 @@ func TestDownloadFile_ContextCancellation(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 1000000}
 
-	err := e.downloadFile(ctx, s, file, dir)
+	err := e.downloadFile(ctx, s, file, filepath.Join(dir, file.Name))
 	if err == nil {
 		t.Fatal("expected error on context cancellation")
 	}
@@ -349,7 +349,7 @@ func TestDownloadFile_ProgressCallbacks(t *testing.T) {
 	s := &mockSite{serverURL: ts.URL, concurrency: 1}
 	file := site.File{ID: "file1", Name: "test.txt", Size: 5}
 
-	if err := e.downloadFile(context.Background(), s, file, dir); err != nil {
+	if err := e.downloadFile(context.Background(), s, file, filepath.Join(dir, file.Name)); err != nil {
 		t.Fatalf("downloadFile: %v", err)
 	}
 

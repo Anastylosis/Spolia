@@ -12,9 +12,11 @@ import (
 	"github.com/Anastylosis/Spolia/site"
 )
 
-func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, dir string) error {
-	destPath := filepath.Join(dir, file.Name)
+func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, destPath string) error {
 	partPath := destPath + ".part"
+	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
+		return fmt.Errorf("create output directory: %w", err)
+	}
 
 	if info, err := os.Stat(destPath); err == nil {
 		if file.Size <= 0 || info.Size() == file.Size {

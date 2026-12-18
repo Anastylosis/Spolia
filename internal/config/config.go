@@ -18,10 +18,17 @@ type Config struct {
 	Concurrency  int           `yaml:"concurrency"`
 	RequestDelay time.Duration `yaml:"request_delay"`
 	NoResume     bool          `yaml:"no_resume"`
+	Layout       LayoutConfig  `yaml:"layout"`
+	Records      bool          `yaml:"records"`
 	Sites        SitesConfig   `yaml:"sites"`
 
 	// Notices are deprecation warnings for the CLI to print.
 	Notices []string `yaml:"-"`
+}
+
+type LayoutConfig struct {
+	Host    string `yaml:"host"`
+	Creator string `yaml:"creator"`
 }
 
 type SitesConfig struct {
@@ -35,6 +42,7 @@ type GofileConfig struct {
 func defaults() Config {
 	return Config{
 		DownloadDir: defaultDownloadDir(),
+		Records:     true,
 	}
 }
 
