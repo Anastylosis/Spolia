@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/Anastylosis/Spolia/internal/config"
 )
 
 func isolate(t *testing.T) string {
@@ -88,7 +90,11 @@ func TestSyncWithEmptyList(t *testing.T) {
 
 func TestDoctor(t *testing.T) {
 	dir := isolate(t)
-	cfg := filepath.Join(dir, "cfg", "spolia")
+	path, err := config.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Dir(path)
 	if err := os.MkdirAll(cfg, 0o755); err != nil {
 		t.Fatal(err)
 	}
