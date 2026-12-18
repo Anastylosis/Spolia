@@ -2,6 +2,7 @@ package layout
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,5 +50,17 @@ func TestValidate(t *testing.T) {
 		if err := Validate(p); err == nil {
 			t.Errorf("Validate(%q) = nil, want error", p)
 		}
+	}
+}
+
+func TestPathLeavesRoomForSuffixes(t *testing.T) {
+	long := strings.Repeat("é", 200) + ".mp4"
+	got, err := Layout{}.Path("kemono", &site.Album{Name: "x"}, site.File{Name: long})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Base(got)
+	if len(name)+len(".spolia.json")+len(" (2)") > 255 || !strings.HasSuffix(name, ".mp4") {
+		t.Errorf("name is %d bytes (%q...), want room for suffixes and the extension kept", len(name), name[:20])
 	}
 }

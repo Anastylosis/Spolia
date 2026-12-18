@@ -48,6 +48,7 @@ type linkJSON struct {
 	Maybe      []maybeJSON `json:"maybe,omitempty"`
 	Bytes      int64       `json:"bytes"`
 	Failures   []fileJSON  `json:"failures,omitempty"`
+	NoRecord   []fileJSON  `json:"recordFailures,omitempty"`
 	Planned    []fileJSON  `json:"planned,omitempty"`
 	Elapsed    float64     `json:"elapsedSeconds"`
 }
@@ -61,6 +62,7 @@ type maybeJSON struct {
 
 type fileJSON struct {
 	Name  string `json:"name"`
+	URL   string `json:"url,omitempty"`
 	Path  string `json:"path"`
 	Size  int64  `json:"size,omitempty"`
 	Error string `json:"error,omitempty"`
@@ -105,8 +107,11 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 		out.Album, out.Kind = r.Album.Name, r.Album.Kind.String()
 		for i, p := range r.Paths {
 			f := r.Album.Files[i]
-			out.Planned = append(out.Planned, fileJSON{Name: f.Name, Path: j.rel(p), Size: max(f.Size, 0)})
+			out.Planned = append(out.Planned, fileJSON{Name: f.Name, URL: f.URL, Path: j.rel(p), Size: max(f.Size, 0)})
 		}
+	}
+	for _, f := range r.RecordFailures {
+		out.NoRecord = append(out.NoRecord, fileJSON{Name: f.File.Name, Path: j.rel(f.Path), Error: f.Err.Error()})
 	}
 	for _, m := range r.Maybe {
 		out.Maybe = append(out.Maybe, maybeJSON{Name: m.File.Name, URL: m.File.URL, Like: m.Like, How: m.How})

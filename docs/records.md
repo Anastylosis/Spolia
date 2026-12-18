@@ -2,8 +2,9 @@
 
 Beside every file it downloads, Spolia writes `<file>.spolia.json`. It records
 where the file came from, so another tool can identify it later without
-guessing from the filename. FSS's `identify` and Custodian can use it; so can
-your own scripts.
+guessing from the filename. It is written for the other Anastylosis tools,
+such as FSS's `identify` and Custodian, to read; neither reads it yet. Your own
+scripts can, and `spolia --missing=DIR` does.
 
 A record is written once the file is complete, never for a `.part` file. A file
 that was already complete before the run gets its record if it has none. Turn

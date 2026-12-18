@@ -16,6 +16,10 @@ const (
 	DefaultCreator = "{site}/{creator}/{file}"
 )
 
+// fileNameMax leaves room under the usual 255-byte limit for the suffixes
+// added to a file's name: " (2)", ".part" and ".spolia.json".
+const fileNameMax = 255 - 24
+
 var tokens = map[string]bool{
 	"site": true, "album": true, "creator": true, "folder": true,
 	"post_id": true, "post_date": true, "post_title": true,
@@ -83,7 +87,8 @@ func (l Layout) Path(siteName string, album *site.Album, file site.File) (string
 	v := Vars(siteName, album, file)
 
 	var out []string
-	for _, seg := range strings.Split(pattern, "/") {
+	segs := strings.Split(pattern, "/")
+	for i, seg := range segs {
 		parts, _ := parse(seg)
 		if len(parts) == 1 && parts[0].token && parts[0].text == "folder" {
 			for _, f := range strings.Split(v["folder"], "/") {
@@ -93,7 +98,11 @@ func (l Layout) Path(siteName string, album *site.Album, file site.File) (string
 			}
 			continue
 		}
-		if s := render(parts, v); s != "" {
+		s := render(parts, v)
+		switch {
+		case i == len(segs)-1:
+			out = append(out, fsutil.SanitizeNameMax(s, fileNameMax))
+		case s != "":
 			out = append(out, fsutil.SanitizeName(s))
 		}
 	}

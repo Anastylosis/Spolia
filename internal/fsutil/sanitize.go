@@ -40,6 +40,12 @@ func SanitizeName(name string) string {
 	return name
 }
 
+// SanitizeNameMax is SanitizeName with a smaller byte limit, keeping the
+// extension.
+func SanitizeNameMax(name string, maxBytes int) string {
+	return truncateToBytes(SanitizeName(name), maxBytes)
+}
+
 func SanitizePath(name string) string {
 	return SanitizeName(name)
 }

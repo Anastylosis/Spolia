@@ -118,6 +118,9 @@ func (d *display) LinkDone(r *run.LinkResult) {
 	for _, f := range r.Failures {
 		_, _ = fmt.Fprintf(&b, "\n    %s: %s", f.File.Name, humanError(f.Err))
 	}
+	for _, f := range r.RecordFailures {
+		_, _ = fmt.Fprintf(&b, "\n    no source record for %s: %v", f.File.Name, f.Err)
+	}
 	d.println(b.String())
 }
 

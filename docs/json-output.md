@@ -45,7 +45,8 @@ Summary line, always last:
 | `maybe` | Videos that resemble a library entry: `name`, `url` (their page), `like` (the entry) and `how`. Fetched only with `--maybe`. |
 | `bytes` | Bytes written by this run. |
 | `failures` | Files that failed: `name`, `path` (relative to the output directory), `error`. |
-| `planned` | With `--dry-run`: every file's `name`, planned `path` and `size`. |
+| `recordFailures` | Files that downloaded but whose source record could not be written: `name`, `path`, `error`. They count as downloaded. |
+| `planned` | With `--dry-run`: every file's `name`, its public page `url` when the site has one, planned `path` and `size`. With `--missing` this is the list of what you lack. |
 | `elapsedSeconds` | Wall time for the link. |
 
 | Status | `ok` | Meaning |

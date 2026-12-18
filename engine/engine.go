@@ -47,6 +47,9 @@ type Result struct {
 	Failed     int
 	Bytes      int64 // written by this run
 	Failures   []FileFailure
+	// RecordFailures are files that downloaded but whose source record
+	// could not be written. The files themselves count as done.
+	RecordFailures []FileFailure
 }
 
 // FileFailure is one file Run could not fetch.
@@ -134,11 +137,16 @@ func (e *Engine) Run(ctx context.Context, s site.Site, album *site.Album) (Resul
 				defer e.Gate.Release(1)
 			}
 			present, n, err := e.downloadFile(ctx, s, file, dest)
+			var recErr error
 			if err == nil && e.Records {
-				err = e.writeRecord(s.Name(), album, album.Files[i], dest)
+				recErr = e.writeRecord(s.Name(), album, album.Files[i], dest)
 			}
 			mu.Lock()
 			defer mu.Unlock()
+			if recErr != nil {
+				res.RecordFailures = append(res.RecordFailures, FileFailure{File: file, Path: dest, Err: recErr})
+				log.Printf("record failed: %s: %v", file.Name, recErr)
+			}
 			res.Bytes += n
 			switch {
 			case err != nil && errors.Is(err, context.Canceled):
