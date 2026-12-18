@@ -430,3 +430,17 @@ func TestEngine_Download_LayoutFoldersAndRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestWritePostLinksKeepsEarlierLinks(t *testing.T) {
+	dir := t.TempDir()
+	if err := writePostLinks(dir, []string{"https://x/p/2", "https://x/p/1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePostLinks(dir, []string{"https://x/p/3", "https://x/p/2"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "post-links.txt"))
+	if want := "https://x/p/3\nhttps://x/p/2\nhttps://x/p/1\n"; string(got) != want {
+		t.Errorf("post-links.txt = %q, want %q", got, want)
+	}
+}

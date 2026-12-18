@@ -225,6 +225,8 @@ func commonDir(paths []string, root string) string {
 	return dir
 }
 
+// writePostLinks adds links to post-links.txt, keeping the ones already there:
+// a run that stops listing early knows only the newest posts.
 func writePostLinks(dir string, links []string) error {
 	if len(links) == 0 {
 		return nil
@@ -232,5 +234,27 @@ func writePostLinks(dir string, links []string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "post-links.txt"), []byte(strings.Join(links, "\n")+"\n"), 0o644)
+	path := filepath.Join(dir, "post-links.txt")
+	var all []string
+	have := map[string]bool{}
+	if data, err := os.ReadFile(path); err == nil {
+		for _, l := range strings.Split(string(data), "\n") {
+			if l = strings.TrimSpace(l); l != "" && !have[l] {
+				have[l] = true
+				all = append(all, l)
+			}
+		}
+	}
+	var fresh []string
+	for _, l := range links {
+		if !have[l] {
+			have[l] = true
+			fresh = append(fresh, l)
+		}
+	}
+	if len(fresh) == 0 {
+		return nil
+	}
+	all = append(fresh, all...)
+	return os.WriteFile(path, []byte(strings.Join(all, "\n")+"\n"), 0o644)
 }
