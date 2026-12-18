@@ -187,18 +187,23 @@ https://www.aggressivepass.com/members/AshOnFire/
 Any link on a network site works; the site's whole video list is fetched,
 newest first. A `videos.php?action=view&id=N` link fetches that one scene.
 
-Login, in the config file. Keep the password out of it: either a file whose
-first line is the username and second the password (`chmod 600`), or an
-environment variable:
+Login: put it in the config file, in whichever form you prefer:
 
 ```yaml
 logins:
   pornnerd:
-    credentials_file: ~/.config/spolia/pornnerd-login
-    # or:
-    # username: me
-    # password_env: PORNNERD_PASSWORD
+    username: me
+    password: my-password
+    # or keep the password elsewhere:
+    # password_env: PORNNERD_PASSWORD      # an environment variable
+    # credentials_file: ~/.config/wsm/credentials   # username on line 1, password on line 2
 ```
+
+If the config has no login (or no password), Spolia asks for it on the
+terminal when it reaches a network link, without echoing the password. It
+cannot ask with `--format json` or when links come from stdin; then the link
+fails with an authentication error. A config holding a password should be
+readable only by you: `chmod 600 ~/.config/spolia/config.yaml`.
 
 Notes:
 

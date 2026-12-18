@@ -54,6 +54,15 @@ records: true
 #     username: me
 #     password_env: COVE_PASSWORD
 
+# Memberships for studio sites. Spolia asks on the terminal when a login is
+# missing. Keep this file private (chmod 600) if it holds a password.
+# logins:
+#   pornnerd:
+#     username: me
+#     password: my-password
+#     # or: password_env: PORNNERD_PASSWORD
+#     # or: credentials_file: ~/.config/wsm/credentials
+
 # Site-specific settings and optional credentials.
 sites:
   gofile:

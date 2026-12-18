@@ -176,7 +176,11 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		_, _ = fmt.Fprintf(stderr, "Skipping %d repeated link(s).\n", repeated)
 	}
 
-	if err := configureSites(cfg); err != nil {
+	var ask *prompter
+	if format == "text" && !readsStdin(cmd, args) {
+		ask = newPrompter(stdin, stderr)
+	}
+	if err := configureSites(cfg, links, ask); err != nil {
 		return exitFailure, configError{err}
 	}
 
@@ -453,20 +457,29 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 	return links, nil
 }
 
-// configureSites applies config to the shared handler instances.
-func configureSites(cfg *config.Config) error {
+// configureSites applies config to the shared handler instances. A site the
+// links need a login for, with none configured, is asked for one when ask is
+// set.
+func configureSites(cfg *config.Config, links []input.Link, ask *prompter) error {
+	needed := map[string]bool{}
+	for _, l := range links {
+		if s := site.Match(l.URL); s != nil {
+			needed[s.Name()] = true
+		}
+	}
 	for _, s := range site.List() {
 		switch h := s.(type) {
 		case *sitegofile.Gofile:
 			h.SetAccountToken(cfg.Sites.Gofile.AccountToken)
 		case interface{ SetLogin(user, password string) }:
-			login, ok := cfg.Logins[s.Name()]
-			if !ok {
-				continue
-			}
-			user, password, err := login.Resolve()
+			user, password, err := cfg.Logins[s.Name()].Resolve()
 			if err != nil {
 				return fmt.Errorf("logins.%s: %w", s.Name(), err)
+			}
+			if needed[s.Name()] && (user == "" || password == "") && ask != nil {
+				if user, password, err = ask.login(s.Name(), user); err != nil {
+					return err
+				}
 			}
 			h.SetLogin(user, password)
 		}

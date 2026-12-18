@@ -5,6 +5,7 @@
 Spolia handles credentials in one place:
 
 - **Site account tokens** — some sites (e.g. Gofile) accept an optional account token to unlock content that guest access cannot reach
+- **Site logins** — `logins:` in the config holds memberships (the Porn Nerd Network). The password can sit in the config itself, in an environment variable, or in a separate file; with none, Spolia asks on the terminal. Spolia sends a login only over https to that site's own hosts and never logs or records it. A config with a password in it should be `chmod 600`.
 - **Browser cookies** — `--cookies` / `cookies:` files carry your logged-in sessions (Instagram needs one). Spolia sends each site only the cookies for its own domain, and never logs or records them. Treat the file like a password: `chmod 600`, and export a fresh one rather than keeping old sessions around.
 
 ### Best practices

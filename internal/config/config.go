@@ -58,11 +58,12 @@ type LayoutConfig struct {
 	Studio  string `yaml:"studio"`
 }
 
-// Login is a site membership. The password is read from an environment
-// variable or from a file whose first line is the username and second the
-// password; it is never stored in the config itself.
+// Login is a site membership: username and password in the config, or the
+// password in an environment variable, or both in a file (username on line 1,
+// password on line 2).
 type Login struct {
 	Username        string `yaml:"username"`
+	Password        string `yaml:"password"`
 	PasswordEnv     string `yaml:"password_env"`
 	CredentialsFile string `yaml:"credentials_file"`
 }
@@ -83,7 +84,13 @@ func (l Login) Resolve() (string, string, error) {
 	if l.Username == "" {
 		return "", "", nil
 	}
-	return l.Username, os.Getenv(l.PasswordEnv), nil
+	if l.Password != "" {
+		return l.Username, l.Password, nil
+	}
+	if l.PasswordEnv != "" {
+		return l.Username, os.Getenv(l.PasswordEnv), nil
+	}
+	return l.Username, "", nil
 }
 
 type SitesConfig struct {

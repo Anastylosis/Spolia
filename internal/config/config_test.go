@@ -320,3 +320,27 @@ func TestLoad_OldMSDEnv(t *testing.T) {
 		t.Errorf("Concurrency = %d, Notices = %q; want 4 and none", cfg.Concurrency, cfg.Notices)
 	}
 }
+
+func TestLoginResolve(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "creds")
+	if err := os.WriteFile(file, []byte("fileuser\nfile pass \n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_LOGIN_PW", "envpass")
+	for _, tt := range []struct {
+		l          Login
+		user, pass string
+	}{
+		{Login{Username: "u", Password: "p"}, "u", "p"},
+		{Login{Username: "u", PasswordEnv: "TEST_LOGIN_PW"}, "u", "envpass"},
+		{Login{Username: "u"}, "u", ""},
+		{Login{CredentialsFile: file}, "fileuser", "file pass "},
+		{Login{}, "", ""},
+	} {
+		u, p, err := tt.l.Resolve()
+		if err != nil || u != tt.user || p != tt.pass {
+			t.Errorf("%+v: got %q %q %v, want %q %q", tt.l, u, p, err, tt.user, tt.pass)
+		}
+	}
+}
