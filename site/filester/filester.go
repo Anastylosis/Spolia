@@ -19,7 +19,7 @@ import (
 
 const (
 	defaultBaseURL = "https://filester.me"
-	defaultCDNURL  = "https://cache6.filester.me"
+	defaultCDNURL  = "https://cn1.filester.me"
 	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
@@ -200,7 +200,7 @@ func (f *Filester) DownloadRequest(ctx context.Context, file site.File) (*site.D
 		return nil, err
 	}
 
-	apiURL := f.baseURL() + "/api/public/view"
+	apiURL := f.baseURL() + "/v2/api/public/download"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -218,23 +218,33 @@ func (f *Filester) DownloadRequest(ctx context.Context, file site.File) (*site.D
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, fmt.Errorf("filester: %w", site.ErrRateLimited)
 	}
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("filester: %w: %s", site.ErrNotFound, file.ID)
+	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("filester: view API returned %d for %s", resp.StatusCode, file.ID)
+		return nil, fmt.Errorf("filester: download API returned %d for %s", resp.StatusCode, file.ID)
 	}
 
-	var viewResp struct {
+	var tok struct {
 		Success bool   `json:"success"`
-		ViewURL string `json:"view_url"`
+		File    string `json:"file"`
+		Token   string `json:"token"`
+		Server  string `json:"server"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&viewResp); err != nil {
-		return nil, fmt.Errorf("filester: decode view response: %w", err)
+	if err := json.NewDecoder(resp.Body).Decode(&tok); err != nil {
+		return nil, fmt.Errorf("filester: decode download response: %w", err)
 	}
-	if !viewResp.Success || viewResp.ViewURL == "" {
+	if !tok.Success || tok.File == "" || tok.Token == "" {
 		return nil, fmt.Errorf("filester: failed to get download URL for %s", file.ID)
 	}
 
+	server := strings.TrimRight(tok.Server, "/")
+	if server == "" {
+		server = f.cdnURL()
+	}
+
 	return &site.DownloadRequest{
-		URL: f.cdnURL() + viewResp.ViewURL,
+		URL: server + "/v2/" + neturl.PathEscape(tok.File) + "?token=" + neturl.QueryEscape(tok.Token) + "&download=true",
 		Headers: http.Header{
 			"User-Agent": {userAgent},
 			"Referer":    {f.baseURL() + "/"},

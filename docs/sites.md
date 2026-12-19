@@ -76,7 +76,7 @@ https://filester.si/f/<slug>
 Notes:
 
 - Resolves public folder pages and follows pagination.
-- Generates final download links through Filester's public view API.
+- Generates final download links through Filester's public v2 download API, on the CDN server it names.
 
 ## Gofile
 

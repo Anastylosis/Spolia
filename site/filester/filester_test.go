@@ -221,7 +221,7 @@ func TestResolve_BadURL(t *testing.T) {
 
 func TestDownloadRequest(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/public/view" {
+		if r.URL.Path != "/v2/api/public/download" {
 			http.NotFound(w, r)
 			return
 		}
@@ -240,8 +240,10 @@ func TestDownloadRequest(t *testing.T) {
 		}
 
 		if err := json.NewEncoder(w).Encode(map[string]any{
-			"success":  true,
-			"view_url": "/v/token123",
+			"success": true,
+			"file":    "0f3c-uuid.mp4",
+			"token":   "tok+en/1",
+			"server":  "https://fsc1.cdn.test",
 		}); err != nil {
 			t.Fatalf("encode response: %v", err)
 		}
@@ -256,11 +258,31 @@ func TestDownloadRequest(t *testing.T) {
 		t.Fatalf("DownloadRequest: %v", err)
 	}
 
-	if req.URL != "https://cdn.test/v/token123" {
-		t.Errorf("URL = %q, want %q", req.URL, "https://cdn.test/v/token123")
+	if want := "https://fsc1.cdn.test/v2/0f3c-uuid.mp4?token=tok%2Ben%2F1&download=true"; req.URL != want {
+		t.Errorf("URL = %q, want %q", req.URL, want)
 	}
 	if req.Headers.Get("User-Agent") == "" {
 		t.Error("expected User-Agent header")
+	}
+}
+
+func TestDownloadRequest_NoServerFallsBackToCDN(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": true,
+			"file":    "f.mp4",
+			"token":   "t",
+		})
+	}))
+	defer ts.Close()
+
+	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL, CDNURL: "https://cdn.test"}
+	req, err := f.DownloadRequest(context.Background(), site.File{ID: "x", Name: "x"})
+	if err != nil {
+		t.Fatalf("DownloadRequest: %v", err)
+	}
+	if want := "https://cdn.test/v2/f.mp4?token=t&download=true"; req.URL != want {
+		t.Errorf("URL = %q, want %q", req.URL, want)
 	}
 }
 
