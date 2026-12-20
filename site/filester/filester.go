@@ -23,7 +23,9 @@ const (
 	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
-var albumPattern = regexp.MustCompile(`(?:https?://)?(?:www\.)?(filester\.(?:me|si))/f/([a-zA-Z0-9_-]+)`)
+// albumPattern matches a folder (/f/) or a single file (/d/) on any of
+// filester's domains.
+var albumPattern = regexp.MustCompile(`(?:https?://)?(?:www\.)?(filester\.(?:me|si|gg))/([fd])/([a-zA-Z0-9_-]+)`)
 
 func init() { site.Register(&Filester{}) }
 
@@ -45,8 +47,13 @@ func (f *Filester) Resolve(ctx context.Context, url string, _ site.Options) (*si
 		return nil, fmt.Errorf("filester: %w: %s", site.ErrNotFound, url)
 	}
 	host := m[1]
-	slug := m[2]
+	kind := m[2]
+	slug := m[3]
 	baseURL := f.baseURLForHost(host)
+
+	if kind == "d" {
+		return f.resolveFile(ctx, baseURL, slug)
+	}
 
 	album := &site.Album{ID: slug}
 
@@ -73,35 +80,97 @@ func (f *Filester) Resolve(ctx context.Context, url string, _ site.Options) (*si
 	return album, nil
 }
 
-func (f *Filester) parsePage(ctx context.Context, pageURL string, baseURL string, page int) (string, []site.File, bool, error) {
+// resolveFile makes a one-file album from a /d/ link. The file page gives
+// the name; when it has none the slug stands in, since the download API
+// needs only the slug.
+func (f *Filester) resolveFile(ctx context.Context, baseURL, slug string) (*site.Album, error) {
+	pageURL := baseURL + "/d/" + slug
+	doc, err := f.fetchDoc(ctx, pageURL, baseURL)
+	if err != nil {
+		return nil, err
+	}
+	name := extractFileName(doc)
+	if name == "" {
+		name = slug
+	}
+	return &site.Album{
+		ID:   slug,
+		Name: name,
+		Files: []site.File{{
+			ID:   slug,
+			Name: name,
+			Size: -1,
+			URL:  pageURL,
+		}},
+	}, nil
+}
+
+// extractFileName reads a file page's name from og:title, then h1, then
+// <title>.
+func extractFileName(doc *goquery.Document) string {
+	if t, ok := doc.Find(`meta[property="og:title"]`).First().Attr("content"); ok {
+		if t = trimSiteSuffix(t); t != "" {
+			return t
+		}
+	}
+	if t := strings.TrimSpace(doc.Find("h1").First().Text()); t != "" {
+		return t
+	}
+	return trimSiteSuffix(doc.Find("title").First().Text())
+}
+
+func trimSiteSuffix(t string) string {
+	t = strings.TrimSpace(t)
+	lower := strings.ToLower(t)
+	for _, sep := range []string{" | filester", " - filester"} {
+		if i := strings.LastIndex(lower, sep); i > 0 {
+			t = t[:i]
+			break
+		}
+	}
+	if strings.EqualFold(t, "filester") {
+		return ""
+	}
+	return strings.TrimSpace(t)
+}
+
+func (f *Filester) fetchDoc(ctx context.Context, pageURL, baseURL string) (*goquery.Document, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
 	if err != nil {
-		return "", nil, false, err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Referer", baseURL+"/")
 
 	resp, err := f.httpClient().Do(req)
 	if err != nil {
-		return "", nil, false, err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return "", nil, false, fmt.Errorf("filester: %w: %s", site.ErrNotFound, pageURL)
+		return nil, fmt.Errorf("filester: %w: %s", site.ErrNotFound, pageURL)
 	case http.StatusTooManyRequests:
-		return "", nil, false, fmt.Errorf("filester: %w", site.ErrRateLimited)
+		return nil, fmt.Errorf("filester: %w", site.ErrRateLimited)
 	default:
 		if resp.StatusCode >= 400 {
-			return "", nil, false, fmt.Errorf("filester: unexpected status %d", resp.StatusCode)
+			return nil, fmt.Errorf("filester: unexpected status %d", resp.StatusCode)
 		}
 	}
 
 	doc, err := goquery.NewDocumentFromReader(resp.Body)
 	if err != nil {
-		return "", nil, false, fmt.Errorf("filester: parse HTML: %w", err)
+		return nil, fmt.Errorf("filester: parse HTML: %w", err)
+	}
+	return doc, nil
+}
+
+func (f *Filester) parsePage(ctx context.Context, pageURL string, baseURL string, page int) (string, []site.File, bool, error) {
+	doc, err := f.fetchDoc(ctx, pageURL, baseURL)
+	if err != nil {
+		return "", nil, false, err
 	}
 
 	title := extractTitle(doc)
@@ -120,11 +189,7 @@ func extractTitle(doc *goquery.Document) string {
 			return t
 		}
 	}
-	t := strings.TrimSpace(doc.Find("title").First().Text())
-	if i := strings.LastIndex(t, " | filester"); i > 0 {
-		t = t[:i]
-	}
-	return strings.TrimSpace(t)
+	return trimSiteSuffix(doc.Find("title").First().Text())
 }
 
 var slugPattern = regexp.MustCompile(`/d/([a-zA-Z0-9_-]+)`)

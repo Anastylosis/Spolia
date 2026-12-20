@@ -3,6 +3,7 @@ package filester
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,7 +28,11 @@ func TestMatch(t *testing.T) {
 		{"https://filester.me/f/3de7fbc9228bb07f", true},
 		{"https://filester.me/f/slug-with-dashes", true},
 		{"https://filester.me/f/slug_with_underscores", true},
-		{"https://filester.si/d/abc123", false},
+		{"https://filester.si/d/abc123", true},
+		{"https://filester.me/d/bY9qkd1", true},
+		{"https://filester.gg/d/caiy6rf", true},
+		{"https://filester.gg/f/abc123", true},
+		{"https://filester.me/x/abc123", false},
 		{"https://other.com/f/abc123", false},
 		{"not a url", false},
 	}
@@ -336,5 +341,60 @@ func TestDefaults(t *testing.T) {
 	}
 	if f.Limits().DownloadDelay != 0 {
 		t.Errorf("Limits().DownloadDelay = %v, want 0", f.Limits().DownloadDelay)
+	}
+}
+
+func TestResolve_File(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/d/abc123" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html><head><title>clip.mp4 | filester</title>
+<meta property="og:title" content="clip.mp4 | filester"></head><body></body></html>`))
+	}))
+	defer ts.Close()
+
+	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
+	album, err := f.Resolve(context.Background(), "https://filester.gg/d/abc123", site.Options{})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	sitetest.Album(t, f, album)
+	if len(album.Files) != 1 {
+		t.Fatalf("got %d files, want 1", len(album.Files))
+	}
+	got := album.Files[0]
+	if got.ID != "abc123" || got.Name != "clip.mp4" || got.URL != ts.URL+"/d/abc123" {
+		t.Errorf("file = %+v", got)
+	}
+}
+
+func TestResolve_FileWithoutName(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html><head><title>filester</title></head><body></body></html>`))
+	}))
+	defer ts.Close()
+
+	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
+	album, err := f.Resolve(context.Background(), "https://filester.me/d/abc123", site.Options{})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if album.Files[0].Name != "abc123" {
+		t.Errorf("name = %q, want the slug", album.Files[0].Name)
+	}
+}
+
+func TestResolve_FileNotFound(t *testing.T) {
+	ts := httptest.NewServer(http.NotFoundHandler())
+	defer ts.Close()
+
+	f := &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL}
+	_, err := f.Resolve(context.Background(), "https://filester.me/d/abc123", site.Options{})
+	if !errors.Is(err, site.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }

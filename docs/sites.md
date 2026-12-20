@@ -9,7 +9,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Bunkr | `bunkr` | `/a/<id>`, `/f/<id>`, `/i/<id>`, `/v/<id>` on supported Bunkr hosts |
 | CoomerFans | `coomerfans` | `/u/<service>/<id>/<name>`, `/p/<post>/<id>/<service>` |
 | Cyberdrop | `cyberdrop` | `/f/<id>` |
-| Filester | `filester` | `/f/<slug>` on `filester.me` and `filester.si` |
+| Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
 | Instagram | `instagram` | `/<username>`, `/reel/<shortcode>` |
 | Kemono/Pawchive | `kemono` | `/<service>/user/<id>` |
@@ -71,6 +71,8 @@ Example:
 ```text
 https://filester.me/f/<slug>
 https://filester.si/f/<slug>
+https://filester.gg/f/<slug>
+https://filester.me/d/<slug>
 ```
 
 Notes:
