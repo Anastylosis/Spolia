@@ -372,7 +372,7 @@ func TestResolve_File(t *testing.T) {
 }
 
 func TestResolve_FileWithoutName(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte(`<html><head><title>filester</title></head><body></body></html>`))
 	}))
