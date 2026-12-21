@@ -146,7 +146,7 @@ See [docs/docker.md](docs/docker.md) for config mounts, credentials, image tags,
 
 ### Option 4: build from source
 
-Requires Go 1.26.3 or newer, matching the `go` directive in [go.mod](go.mod).
+Requires Go 1.26.12 or newer, matching the `go` directive in [go.mod](go.mod).
 
 ```bash
 git clone https://github.com/Anastylosis/Spolia

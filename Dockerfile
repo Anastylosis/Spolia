@@ -4,7 +4,7 @@
 # from go.mod via scripts/go-version.sh; the default below is the fallback for
 # `docker build .` invocations that don't pass --build-arg, and a lint guard
 # in ci.yml checks that the two stay in sync.
-ARG GO_VERSION=1.26.3
+ARG GO_VERSION=1.26.12
 
 FROM golang:${GO_VERSION}-alpine AS builder
 
