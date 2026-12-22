@@ -87,7 +87,25 @@ func testLive(t *testing.T, name, origin, fileHost string) {
 		t.Errorf("post link gave posts %v, want only %s", one.PostIDs, f.Post.ID)
 	}
 
-	req, err := k.DownloadRequest(ctx, album.Files[0])
+	// New posts are listed before their files are copied over, so start from
+	// the oldest and let one that downloads be enough.
+	tried := 0
+	for i := len(album.Files) - 1; i >= 0 && tried < 5; i-- {
+		tried++
+		if code := download(ctx, t, k, album.Files[i], fileHost); code == http.StatusOK || code == http.StatusPartialContent {
+			return
+		} else if code != http.StatusNotFound {
+			t.Fatalf("download answered %d", code)
+		}
+		time.Sleep(time.Second)
+	}
+	t.Errorf("none of %d files downloads", tried)
+}
+
+// download asks for one byte of the file and returns the status.
+func download(ctx context.Context, t *testing.T, k *Kemono, f site.File, fileHost string) int {
+	t.Helper()
+	req, err := k.DownloadRequest(ctx, f)
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)
 	}
@@ -106,9 +124,7 @@ func testLive(t *testing.T, name, origin, fileHost string) {
 		t.Fatalf("download: %v", err)
 	}
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		t.Errorf("download answered %d", resp.StatusCode)
-	}
+	return resp.StatusCode
 }
 
 func TestIntegration_Kemono(t *testing.T) {
