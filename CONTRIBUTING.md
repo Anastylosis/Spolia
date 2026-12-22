@@ -28,7 +28,7 @@ Links on file hosts die, so a live test reads its sample from
 `SPOLIA_SAMPLE_<SITE>` (for example `SPOLIA_SAMPLE_PIXELDRAIN`) and skips,
 saying so, when there is none. Keep your samples in `smoke.env` in the repo
 root, one `SPOLIA_SAMPLE_<SITE>=<link>` per line; it is git-ignored and
-`make smoke` loads it. Bunkr has a built-in sample. Kemono and Pawchive find a
+`make smoke` loads it. Bunkr has a built-in sample. Kemono, Coomer and Pawchive find a
 live creator through their own API. Instagram needs
 `SPOLIA_SAMPLE_INSTAGRAM_COOKIES`, a `cookies.txt` with an Instagram login, and the Porn Nerd Network needs `SPOLIA_SAMPLE_PORNNERD_LOGIN`, its credentials file.
 

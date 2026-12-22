@@ -12,7 +12,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
 | Instagram | `instagram` | `/<username>`, `/reel/<shortcode>` |
-| Kemono/Pawchive | `kemono` | `/<service>/user/<id>` |
+| Kemono/Coomer/Pawchive | `kemono` | `/<service>/user/<id>` |
 | Pixeldrain | `pixeldrain` | `/l/<id>`, `/u/<id>` |
 | Porn Nerd Network (studio, 93 sites) | `pornnerd` | any link on a network site, e.g. `wickedsexymelanie.com/members/new/` |
 | Redgifs | `redgifs` | `/users/<username>`, `/niches/<slug>` |
@@ -134,12 +134,13 @@ YYMMDD_<shortcode>_<N>.ext      (carousel posts, N = place in the carousel)
 YYMMDD_reel_<shortcode>.ext
 ```
 
-## Kemono / Pawchive
+## Kemono / Coomer / Pawchive
 
 Examples:
 
 ```text
 https://kemono.cr/patreon/user/<id>
+https://coomer.st/onlyfans/user/<id>
 https://pawchive.pw/patreon/user/<id>
 ```
 
@@ -147,6 +148,8 @@ Notes:
 
 - Resolves creator archives from API endpoints.
 - Writes `post-links.txt`.
+- The three sites share one handler, so all their files go under `kemono/`.
+- Links on the old `.su` and `.party` domains are fetched from the current ones.
 - Default downloads use original attachment files.
 - `--thumbnails` downloads thumbnail URLs instead, named `... (thumbnail).ext`.
 

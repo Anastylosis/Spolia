@@ -106,6 +106,10 @@ func TestIntegration_Kemono(t *testing.T) {
 	testLive(t, "kemono", "https://kemono.cr", "https://kemono.cr/data/")
 }
 
+func TestIntegration_Coomer(t *testing.T) {
+	testLive(t, "coomer", "https://coomer.st", "https://coomer.st/data/")
+}
+
 func TestIntegration_Pawchive(t *testing.T) {
 	testLive(t, "pawchive", "https://pawchive.pw", "https://file.pawchive.pw/data/")
 }

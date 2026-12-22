@@ -25,6 +25,8 @@ func TestMatch(t *testing.T) {
 		{"https://kemono.cr/patreon/user/11111111?o=50", true},
 		{"https://pawchive.st/patreon/user/11111111", true},
 		{"https://pawchive.st/patreon/user/11111111?o=50", true},
+		{"https://coomer.st/onlyfans/user/someone", true},
+		{"https://coomer.su/onlyfans/user/someone", true},
 		{"https://kemono.cr/patreon/post/123", false},
 		{"https://other.com/patreon/user/11111111", false},
 		{"not a url", false},
@@ -223,6 +225,20 @@ func TestResolve_ThumbnailMode(t *testing.T) {
 	}
 	if req.URL != "https://thumb.test/thumbnail/data/9e/fa/hash.png" {
 		t.Errorf("thumbnail URL = %q", req.URL)
+	}
+}
+
+func TestCoomerURLs(t *testing.T) {
+	k := &Kemono{}
+	u, err := parseUserURL("https://coomer.su/onlyfans/user/someone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := k.dataURL("/ab/c.jpg", "c.jpg", u, false); got != "https://coomer.st/data/ab/c.jpg" {
+		t.Errorf("data URL = %q", got)
+	}
+	if got := k.dataURL("/ab/c.jpg", "c.jpg", u, true); got != "https://img.coomer.st/thumbnail/data/ab/c.jpg" {
+		t.Errorf("thumbnail URL = %q", got)
 	}
 }
 

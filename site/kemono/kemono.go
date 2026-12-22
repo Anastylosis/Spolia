@@ -21,14 +21,25 @@ const (
 )
 
 var supportedHosts = map[string]struct{}{
-	"kemono.cr":   {},
-	"pawchive.pw": {},
-	"pawchive.st": {},
+	"kemono.cr":    {},
+	"kemono.su":    {},
+	"kemono.party": {},
+	"coomer.st":    {},
+	"coomer.su":    {},
+	"coomer.party": {},
+	"pawchive.pw":  {},
+	"pawchive.st":  {},
 }
 
 // movedHosts maps a site's old domain to where it moved; the old one no
 // longer serves files.
-var movedHosts = map[string]string{"pawchive.st": "pawchive.pw"}
+var movedHosts = map[string]string{
+	"pawchive.st":  "pawchive.pw",
+	"kemono.su":    "kemono.cr",
+	"kemono.party": "kemono.cr",
+	"coomer.su":    "coomer.st",
+	"coomer.party": "coomer.st",
+}
 
 func init() { site.Register(&Kemono{}) }
 
@@ -272,8 +283,8 @@ func (k *Kemono) thumbnailBaseURL(userURL *userURL) string {
 	if k.BaseURL != "" {
 		return strings.TrimRight(k.BaseURL, "/")
 	}
-	if userURL != nil && userURL.host == "pawchive.pw" {
-		return "https://img.pawchive.pw"
+	if userURL != nil && userURL.host != "" {
+		return "https://img." + userURL.host
 	}
 	return defaultThumbnailURL
 }

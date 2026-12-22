@@ -399,7 +399,7 @@ func addDownloadFlags(f *pflag.FlagSet) {
 	f.Bool("dry-run", false, "list files and where they would go, without downloading")
 	f.String("format", "text", "report format: text or json (JSON Lines on stdout)")
 	f.String("quality", "", "for studio sites: best (default), smallest, or the largest at most this tall, e.g. 720")
-	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Pawchive, Redgifs)")
+	f.Bool("thumbnails", false, "download previews instead of originals from creator sites that have them (Kemono/Coomer/Pawchive, Redgifs)")
 	f.Bool("kemono-thumbnails", false, "")
 	_ = f.MarkHidden("kemono-thumbnails")
 	f.CountP("debug", "d", "debug output to stderr (repeat for more)")

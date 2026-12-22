@@ -42,7 +42,7 @@ Technical reference for running `spolia`.
 | `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
 | `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
 | `--quality` | string | best | For studio sites: `best`, `smallest`, or the largest rendition at most this tall (`720`). |
-| `--thumbnails` | bool | false | Download previews instead of originals from creator sites that have them: Kemono/Pawchive thumbnails and Redgifs posters. Preview files get their own names (` (thumbnail)` before the extension), so they never stand in for the originals. `--kemono-thumbnails` still works as an alias. |
+| `--thumbnails` | bool | false | Download previews instead of originals from creator sites that have them: Kemono/Coomer/Pawchive thumbnails and Redgifs posters. Preview files get their own names (` (thumbnail)` before the extension), so they never stand in for the originals. `--kemono-thumbnails` still works as an alias. |
 | `--debug`, `-d` | count | 0 | Enable debug logs on stderr. Stackable. |
 | `--help`, `-h` | bool | false | Show command help. |
 | `--version` | bool | false | Print version, commit, and build date. |

@@ -20,7 +20,7 @@ Spolia resolves supported album, folder, creator, and post URLs into downloadabl
 | Filester | `https://filester.me/f/<slug>`, `https://filester.me/d/<slug>` (also `filester.si`, `filester.gg`) | Public folders with HTML pagination, single files, plus generated CDN links. |
 | Gofile | `https://gofile.io/d/<id>` | Guest mode by default. Uses a configured token if provided. |
 | Instagram | `https://www.instagram.com/<username>/`, `https://www.instagram.com/reel/<shortcode>/` | Profile media and direct reels; needs your login cookies (`--cookies`). Writes `post-links.txt`; profile filenames use `YYMMDD_<shortcode>.ext` (`_N` for each item of a carousel), reel filenames `YYMMDD_reel_<shortcode>.ext`. |
-| Kemono/Pawchive | `https://kemono.cr/<service>/user/<id>`, `https://pawchive.pw/<service>/user/<id>` | Creator archives. Writes `post-links.txt`. |
+| Kemono/Coomer/Pawchive | `https://kemono.cr/<service>/user/<id>`, `https://coomer.st/<service>/user/<id>`, `https://pawchive.pw/<service>/user/<id>` | Creator archives. Writes `post-links.txt`. |
 | Pixeldrain | `https://pixeldrain.com/l/<id>`, `https://pixeldrain.com/u/<id>` | Public lists and single files. |
 | Porn Nerd Network (93 studio sites) | `https://www.wickedsexymelanie.com/members/new/` and the other network sites | Studio: your membership's scenes and photo sets, with your login (`logins.pornnerd`). |
 | Redgifs | `https://www.redgifs.com/users/<username>`, `https://www.redgifs.com/niches/<slug>` | Public user and niche feeds via Redgifs API. Writes `post-links.txt`; filenames use `YYYYMMDD_username_id.ext`. |
