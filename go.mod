@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/Anastylosis/cove-go v0.2.0
-	github.com/Anastylosis/stash-go v0.11.0
+	github.com/Anastylosis/stash-go v1.1.0
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
@@ -19,6 +19,7 @@ require (
 
 require (
 	github.com/andybalholm/cascadia v1.3.5 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
