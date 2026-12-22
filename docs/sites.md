@@ -11,6 +11,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Cyberdrop | `cyberdrop` | `/a/<id>`, `/f/<id>`, `/e/<id>` |
 | Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
+| GoonBox | `goonbox` | `/a/<id>`, `/img/<id>`, `/u/<username>` |
 | Instagram | `instagram` | `/<username>`, `/reel/<shortcode>` |
 | Kemono/Coomer/Pawchive | `kemono` | `/<service>/user/<id>`, `/<service>/user/<id>/post/<id>` |
 | Pixeldrain | `pixeldrain` | `/l/<id>`, `/u/<id>` |
@@ -103,6 +104,22 @@ Credential order:
 3. `sites.gofile.account_token`
 4. cached token
 5. automatic account creation
+
+## GoonBox
+
+Examples:
+
+```text
+https://goonbox.cr/a/<title>.<id>
+https://goonbox.cr/img/<title>.<id>
+https://goonbox.cr/u/<username>
+```
+
+Notes:
+
+- Uses GoonBox's JSON API.
+- A user link fetches all of the user's images into one folder, without the albums they are in.
+- GoonBox was called JPG before. Album and image links on its old domains (`jpg.church`, `jpg1.su` to `jpg7.cr` and others) are looked up on goonbox.cr.
 
 ## Instagram
 

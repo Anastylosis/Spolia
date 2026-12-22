@@ -13,6 +13,7 @@ import (
 	_ "github.com/Anastylosis/Spolia/site/cyberdrop"
 	_ "github.com/Anastylosis/Spolia/site/filester"
 	_ "github.com/Anastylosis/Spolia/site/gofile"
+	_ "github.com/Anastylosis/Spolia/site/goonbox"
 	_ "github.com/Anastylosis/Spolia/site/instagram"
 	_ "github.com/Anastylosis/Spolia/site/kemono"
 	_ "github.com/Anastylosis/Spolia/site/pixeldrain"
