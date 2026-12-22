@@ -6,10 +6,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/PuerkitoBio/goquery"
+
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/Spolia/site/kit"
 )
 
 const (
@@ -29,34 +33,78 @@ type Cyberdrop struct {
 func (c *Cyberdrop) Name() string { return "cyberdrop" }
 
 func (c *Cyberdrop) Match(rawURL string) bool {
-	_, ok := parseFileSlug(rawURL)
+	_, _, ok := parseURL(rawURL)
 	return ok
 }
 
 func (c *Cyberdrop) Resolve(ctx context.Context, rawURL string, _ site.Options) (*site.Album, error) {
-	slug, ok := parseFileSlug(rawURL)
+	kind, slug, ok := parseURL(rawURL)
 	if !ok {
 		return nil, fmt.Errorf("cyberdrop: %w: %s", site.ErrNotFound, rawURL)
 	}
+	if kind == "a" {
+		return c.resolveAlbum(ctx, slug)
+	}
 
-	info, err := c.fetchInfo(ctx, slug)
+	file, err := c.fetchFile(ctx, slug)
 	if err != nil {
 		return nil, err
+	}
+	return &site.Album{ID: file.ID, Files: []site.File{file}}, nil
+}
+
+func (c *Cyberdrop) resolveAlbum(ctx context.Context, id string) (*site.Album, error) {
+	client := &kit.Client{Site: c.Name(), HTTP: c.HTTPClient, ForbiddenIsRateLimit: true}
+	// "nojs" lists every file in the page itself.
+	doc, err := client.HTML(ctx, c.baseURL()+"/a/"+url.PathEscape(id)+"?nojs")
+	if err != nil {
+		return nil, err
+	}
+
+	title := doc.Find("#title").First()
+	name := strings.TrimSpace(title.AttrOr("title", ""))
+	if name == "" {
+		name = strings.TrimSpace(title.Text())
+	}
+	album := &site.Album{ID: id, Name: name}
+	seen := map[string]bool{}
+	doc.Find("a#file[href]").Each(func(_ int, s *goquery.Selection) {
+		slug, ok := strings.CutPrefix(s.AttrOr("href", ""), "/f/")
+		if !ok || slug == "" || seen[slug] {
+			return
+		}
+		seen[slug] = true
+		f := site.File{ID: slug, Name: strings.TrimSpace(s.AttrOr("title", s.Text())), Size: -1, URL: c.filePageURL(slug)}
+		if f.Name == "" {
+			f.Name = slug
+		}
+		size := strings.TrimSpace(s.Closest(".details").Find(".file-size").First().Text())
+		if n, err := strconv.ParseInt(strings.TrimSuffix(size, " B"), 10, 64); err == nil && n > 0 {
+			f.Size = n
+		}
+		album.Files = append(album.Files, f)
+	})
+	if len(album.Files) == 0 {
+		if title.Length() == 0 {
+			return nil, fmt.Errorf("cyberdrop: %w: no album in the page of %s", site.ErrSiteChanged, id)
+		}
+		return nil, fmt.Errorf("cyberdrop: %w: no files in album %s", site.ErrNotFound, id)
+	}
+	return album, nil
+}
+
+func (c *Cyberdrop) fetchFile(ctx context.Context, slug string) (site.File, error) {
+	info, err := c.fetchInfo(ctx, slug)
+	if err != nil {
+		return site.File{}, err
 	}
 	if info.Slug == "" {
 		info.Slug = slug
 	}
-
-	return &site.Album{
-		ID: info.Slug,
-		Files: []site.File{
-			{
-				ID:   info.Slug,
-				Name: info.Name,
-				Size: info.Size,
-			},
-		},
-	}, nil
+	if info.Size <= 0 {
+		info.Size = -1
+	}
+	return site.File{ID: info.Slug, Name: info.Name, Size: info.Size, URL: c.filePageURL(info.Slug)}, nil
 }
 
 func (c *Cyberdrop) DownloadRequest(ctx context.Context, file site.File) (*site.DownloadRequest, error) {
@@ -137,25 +185,36 @@ func (c *Cyberdrop) getJSON(ctx context.Context, apiURL string, dest any) error 
 	return nil
 }
 
-func parseFileSlug(rawURL string) (string, bool) {
+// parseURL splits a link into its kind, "a" for an album or "f" for a file
+// (its embed page counts as the file), and the ID.
+func parseURL(rawURL string) (kind, id string, ok bool) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "", false
+		return "", "", false
 	}
-	host := strings.ToLower(u.Hostname())
-	if host != "cyberdrop.cr" && host != "www.cyberdrop.cr" {
-		return "", false
+	switch strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") {
+	case "cyberdrop.cr", "cyberdrop.me", "cyberdrop.to": // the last two are old domains
+	default:
+		return "", "", false
 	}
 
 	parts := strings.Split(strings.Trim(u.EscapedPath(), "/"), "/")
-	if len(parts) != 2 || parts[0] != "f" || parts[1] == "" {
-		return "", false
+	if len(parts) != 2 {
+		return "", "", false
 	}
-	slug, err := url.PathUnescape(parts[1])
-	if err != nil || slug == "" {
-		return "", false
+	switch parts[0] {
+	case "a":
+		kind = "a"
+	case "f", "e":
+		kind = "f"
+	default:
+		return "", "", false
 	}
-	return slug, true
+	id, err = url.PathUnescape(parts[1])
+	if err != nil || id == "" {
+		return "", "", false
+	}
+	return kind, id, true
 }
 
 func (c *Cyberdrop) Limits() site.Limits {

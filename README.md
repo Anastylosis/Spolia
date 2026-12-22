@@ -16,7 +16,7 @@ Spolia resolves supported album, folder, creator, and post URLs into downloadabl
 |---|---|---|
 | Bunkr | `https://bunkr.cr/a/<id>`, `https://bunkr.cr/f/<id>` | Public albums and single files with signed CDN links. |
 | CoomerFans | `https://coomerfans.com/u/<service>/<id>/<name>`, `https://coomerfans.com/p/<post>/<id>/<service>` | Creator pages and single posts. Writes `post-links.txt`. |
-| Cyberdrop | `https://cyberdrop.cr/f/<id>` | Public single files with signed CDN links. |
+| Cyberdrop | `https://cyberdrop.cr/a/<id>`, `https://cyberdrop.cr/f/<id>` | Public albums and single files with signed CDN links. |
 | Filester | `https://filester.me/f/<slug>`, `https://filester.me/d/<slug>` (also `filester.si`, `filester.gg`) | Public folders with HTML pagination, single files, plus generated CDN links. |
 | Gofile | `https://gofile.io/d/<id>` | Guest mode by default. Uses a configured token if provided. |
 | Instagram | `https://www.instagram.com/<username>/`, `https://www.instagram.com/reel/<shortcode>/` | Profile media and direct reels; needs your login cookies (`--cookies`). Writes `post-links.txt`; profile filenames use `YYMMDD_<shortcode>.ext` (`_N` for each item of a carousel), reel filenames `YYMMDD_reel_<shortcode>.ext`. |

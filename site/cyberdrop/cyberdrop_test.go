@@ -3,6 +3,7 @@ package cyberdrop
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -23,7 +24,12 @@ func TestMatch(t *testing.T) {
 		{"http://cyberdrop.cr/f/abc_123-XYZ", true},
 		{"https://cyberdrop.cr/f/", false},
 		{"https://cyberdrop.cr/f/B00W6EWypNyi7/extra", false},
-		{"https://cyberdrop.cr/a/B00W6EWypNyi7", false},
+		{"https://cyberdrop.cr/f/B00W6EWypNyi7?video", true},
+		{"https://cyberdrop.cr/e/B00W6EWypNyi7", true},
+		{"https://cyberdrop.cr/a/AbCd1234", true},
+		{"https://cyberdrop.me/a/AbCd1234", true},
+		{"https://cyberdrop.cr/x/AbCd1234", false},
+		{"https://cyberdrop.cr/a/", false},
 		{"https://other.com/f/B00W6EWypNyi7", false},
 		{"not a url", false},
 	}
@@ -84,6 +90,46 @@ func TestResolve(t *testing.T) {
 	}
 	if album.Files[0].Size != 6086744 {
 		t.Errorf("file Size = %d", album.Files[0].Size)
+	}
+}
+
+func TestResolveAlbum(t *testing.T) {
+	ts := sitetest.Serve(t, map[string]string{
+		"/a/AbCd1234?nojs": `<h1 id="title" title="Summer &amp; Sun">Summer</h1>
+			<div class="image-container column"><a class="image" href="/f/one"></a><div class="details">
+				<p><span class="name"><a id="file" href="/f/one" title="one.jpg">one.jpg</a></span></p>
+				<p class="is-hidden file-size">1053675 B</p><p>1 MB</p></div></div>
+			<div class="details"><a id="file" href="/f/one" title="one.jpg">one.jpg</a></div>
+			<div class="details"><a id="file" href="/f/two" title="two.mp4">two.mp4</a></div>`,
+		"/a/empty?nojs":      `<h1 id="title" title="Empty"></h1>`,
+		"/a/changed?nojs":    `<p>something else</p>`,
+		"/api/file/auth/one": `{"url":"https://cdn.test/one"}`,
+		"/api/file/auth/two": `{"url":"https://cdn.test/two"}`,
+	})
+	c := &Cyberdrop{HTTPClient: ts.Client(), BaseURL: ts.URL, APIURL: ts.URL}
+	ctx := context.Background()
+	album, err := c.Resolve(ctx, "https://cyberdrop.cr/a/AbCd1234", site.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sitetest.Contract(t, c, album)
+	if album.ID != "AbCd1234" || album.Name != "Summer & Sun" || len(album.Files) != 2 {
+		t.Fatalf("album %q %q with %d files", album.ID, album.Name, len(album.Files))
+	}
+	if f := album.Files[0]; f.Name != "one.jpg" || f.Size != 1053675 {
+		t.Errorf("first file = %+v", f)
+	}
+	if f := album.Files[1]; f.Name != "two.mp4" || f.Size != -1 {
+		t.Errorf("second file = %+v", f)
+	}
+	if _, err := c.Resolve(ctx, "https://cyberdrop.cr/a/empty", site.Options{}); !site.IsNotFound(err) {
+		t.Errorf("empty album: %v", err)
+	}
+	if _, err := c.Resolve(ctx, "https://cyberdrop.cr/a/changed", site.Options{}); !errors.Is(err, site.ErrSiteChanged) {
+		t.Errorf("changed page: %v", err)
+	}
+	if _, err := c.Resolve(ctx, "https://cyberdrop.cr/a/missing", site.Options{}); !site.IsNotFound(err) {
+		t.Errorf("missing album: %v", err)
 	}
 }
 

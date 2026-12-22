@@ -8,7 +8,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 |---|---|---|
 | Bunkr | `bunkr` | `/a/<id>`, `/f/<id>`, `/i/<id>`, `/v/<id>` on supported Bunkr hosts |
 | CoomerFans | `coomerfans` | `/u/<service>/<id>/<name>`, `/p/<post>/<id>/<service>` |
-| Cyberdrop | `cyberdrop` | `/f/<id>` |
+| Cyberdrop | `cyberdrop` | `/a/<id>`, `/f/<id>`, `/e/<id>` |
 | Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
 | Instagram | `instagram` | `/<username>`, `/reel/<shortcode>` |
@@ -55,12 +55,13 @@ Notes:
 Example:
 
 ```text
+https://cyberdrop.cr/a/<id>
 https://cyberdrop.cr/f/<id>
 ```
 
 Notes:
 
-- Resolves public single-file pages.
+- Resolves public albums and single files. Links on the old `.me` and `.to` domains work too.
 - Uses Cyberdrop's file info API for filename and size.
 - Generates the final signed CDN URL right before download.
 
