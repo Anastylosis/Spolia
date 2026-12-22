@@ -16,7 +16,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Pixeldrain | `pixeldrain` | `/l/<id>`, `/u/<id>` |
 | Porn Nerd Network (studio, 93 sites) | `pornnerd` | any link on a network site, e.g. `wickedsexymelanie.com/members/new/` |
 | Redgifs | `redgifs` | `/users/<username>`, `/niches/<slug>` |
-| Turbo | `turbo` | `/a/<id>`, `/d/<id>`, `/v/<id>` |
+| Turbo | `turbo` | `/a/<id>`, `/d/<id>`, `/v/<id>`, `/embed/<id>` |
 
 ## Bunkr
 

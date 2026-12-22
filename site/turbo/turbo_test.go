@@ -21,6 +21,7 @@ func TestMatch(t *testing.T) {
 		{"https://turbo.cr/a/_mLcPZ7SPCu", true},
 		{"https://turbo.cr/d/l5fbTubNXfPzZ", true},
 		{"https://turbo.cr/v/8GQZJdtoY7jKt", true},
+		{"https://turbo.cr/embed/8GQZJdtoY7jKt", true},
 		{"https://www.turbo.cr/a/abc_123-def", true},
 		{"https://turbo.cr/a/", false},
 		{"https://turbo.cr/x/abc", false},

@@ -292,7 +292,7 @@ func parseTurboURL(rawURL string) (string, string, error) {
 		return "", "", fmt.Errorf("invalid path")
 	}
 	kind, id := parts[0], parts[1]
-	if kind != "a" && kind != "d" && kind != "v" {
+	if kind != "a" && kind != "d" && kind != "v" && kind != "embed" {
 		return "", "", fmt.Errorf("unsupported path")
 	}
 	if !idPattern.MatchString(id) {
