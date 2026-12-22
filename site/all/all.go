@@ -11,6 +11,7 @@ import (
 	_ "github.com/Anastylosis/Spolia/site/bunkr"
 	_ "github.com/Anastylosis/Spolia/site/coomerfans"
 	_ "github.com/Anastylosis/Spolia/site/cyberdrop"
+	_ "github.com/Anastylosis/Spolia/site/cyberfile"
 	_ "github.com/Anastylosis/Spolia/site/erome"
 	_ "github.com/Anastylosis/Spolia/site/filester"
 	_ "github.com/Anastylosis/Spolia/site/gofile"

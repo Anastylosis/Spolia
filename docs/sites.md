@@ -9,6 +9,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Bunkr | `bunkr` | `/a/<id>`, `/f/<id>`, `/i/<id>`, `/v/<id>` on supported Bunkr hosts |
 | CoomerFans | `coomerfans` | `/u/<service>/<id>/<name>`, `/p/<post>/<id>/<service>` |
 | Cyberdrop | `cyberdrop` | `/a/<id>`, `/f/<id>`, `/e/<id>` |
+| Cyberfile | `cyberfile` | `/folder/<id>`, `/<id>` |
 | Erome | `erome` | `/a/<id>`, `/<username>`, `/<username>?t=posts` or `?t=reposts`, on any language subdomain |
 | Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
@@ -66,6 +67,22 @@ Notes:
 - Resolves public albums and single files. Links on the old `.me` and `.to` domains work too.
 - Uses Cyberdrop's file info API for filename and size.
 - Generates the final signed CDN URL right before download.
+
+## Cyberfile
+
+Examples:
+
+```text
+https://cyberfile.me/folder/<id>/<name>
+https://cyberfile.me/<id>
+```
+
+Notes:
+
+- Resolves public folders, with their subfolders, and single files.
+- The download link is asked for right before each download, one file at a time.
+- Password-protected links and `/shared/` links are not supported yet.
+- Cyberfile lists some files its storage no longer has; those fail with a 404.
 
 ## Erome
 
