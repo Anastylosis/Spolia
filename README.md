@@ -17,6 +17,7 @@ Spolia resolves supported album, folder, creator, and post URLs into downloadabl
 | Bunkr | `https://bunkr.cr/a/<id>`, `https://bunkr.cr/f/<id>` | Public albums and single files with signed CDN links. |
 | CoomerFans | `https://coomerfans.com/u/<service>/<id>/<name>`, `https://coomerfans.com/p/<post>/<id>/<service>` | Creator pages and single posts. Writes `post-links.txt`. |
 | Cyberdrop | `https://cyberdrop.cr/a/<id>`, `https://cyberdrop.cr/f/<id>` | Public albums and single files with signed CDN links. |
+| Erome | `https://www.erome.com/a/<id>`, `https://www.erome.com/<username>` | Albums and user profiles. Writes `post-links.txt` for profiles. |
 | Filester | `https://filester.me/f/<slug>`, `https://filester.me/d/<slug>` (also `filester.si`, `filester.gg`) | Public folders with HTML pagination, single files, plus generated CDN links. |
 | Gofile | `https://gofile.io/d/<id>` | Guest mode by default. Uses a configured token if provided. |
 | GoonBox | `https://goonbox.cr/a/<id>`, `https://goonbox.cr/img/<id>`, `https://goonbox.cr/u/<username>` | Image albums, single images and user pages. Takes old JPG (`jpg7.cr` and earlier) album and image links. |

@@ -9,6 +9,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Bunkr | `bunkr` | `/a/<id>`, `/f/<id>`, `/i/<id>`, `/v/<id>` on supported Bunkr hosts |
 | CoomerFans | `coomerfans` | `/u/<service>/<id>/<name>`, `/p/<post>/<id>/<service>` |
 | Cyberdrop | `cyberdrop` | `/a/<id>`, `/f/<id>`, `/e/<id>` |
+| Erome | `erome` | `/a/<id>`, `/<username>`, `/<username>?t=posts` or `?t=reposts`, on any language subdomain |
 | Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
 | GoonBox | `goonbox` | `/a/<id>`, `/img/<id>`, `/u/<username>` |
@@ -65,6 +66,29 @@ Notes:
 - Resolves public albums and single files. Links on the old `.me` and `.to` domains work too.
 - Uses Cyberdrop's file info API for filename and size.
 - Generates the final signed CDN URL right before download.
+
+## Erome
+
+Examples:
+
+```text
+https://www.erome.com/a/<id>
+https://www.erome.com/<username>
+https://www.erome.com/<username>?t=posts
+```
+
+Notes:
+
+- Resolves albums and user profiles; each album of a profile counts as one post.
+- A profile link includes the user's reposts. Add `?t=posts` for only their own albums.
+- A profile takes about a second per album to list, so one with hundreds takes several minutes the first time. With `--new`, albums fetched before are not opened again, so files added to an old album later are missed.
+- Videos come in the best quality the album page offers.
+
+Filename pattern for profiles:
+
+```text
+Album Title - AlbumID - NN - OriginalFilename.ext
+```
 
 ## Filester
 
