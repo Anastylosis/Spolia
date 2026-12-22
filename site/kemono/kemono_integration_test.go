@@ -78,6 +78,15 @@ func testLive(t *testing.T, name, origin, fileHost string) {
 	}
 	sitetest.Album(t, k, album)
 
+	f := album.Files[0]
+	one, err := k.Resolve(ctx, f.URL, site.Options{})
+	if err != nil {
+		t.Fatalf("Resolve post %s: %v", f.URL, err)
+	}
+	if len(one.PostIDs) != 1 || one.PostIDs[0] != f.Post.ID || one.Files[0].ID != f.ID {
+		t.Errorf("post link gave posts %v, want only %s", one.PostIDs, f.Post.ID)
+	}
+
 	req, err := k.DownloadRequest(ctx, album.Files[0])
 	if err != nil {
 		t.Fatalf("DownloadRequest: %v", err)

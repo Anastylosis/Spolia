@@ -76,6 +76,18 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) 
 		Kind: site.KindCreator,
 	}
 
+	if userURL.postID != "" {
+		post, err := k.fetchPost(ctx, baseURL, service, creatorID, userURL.postID)
+		if err != nil {
+			return nil, err
+		}
+		k.addPost(album, *post, userURL, opts.Thumbnails)
+		if len(album.Files) == 0 {
+			return nil, fmt.Errorf("kemono: %w: no downloadable files in post %s", site.ErrNotFound, userURL.postID)
+		}
+		return album, nil
+	}
+
 	stopped := false
 	for offset := 0; ; offset += pageSize {
 		if offset > 0 && agentFor(baseURL) == kit.Agent {
@@ -98,12 +110,7 @@ func (k *Kemono) Resolve(ctx context.Context, rawURL string, opts site.Options) 
 			break
 		}
 		for _, post := range posts {
-			album.PostIDs = append(album.PostIDs, post.ID)
-			meta := postMeta(post, userURL)
-			if meta.URL != "" {
-				album.PostLinks = append(album.PostLinks, meta.URL)
-			}
-			k.addPostFiles(album, post, meta, userURL, opts.Thumbnails)
+			k.addPost(album, post, userURL, opts.Thumbnails)
 		}
 		if len(posts) < pageSize {
 			break
@@ -138,6 +145,26 @@ func (k *Kemono) fetchPosts(ctx context.Context, baseURL, service, creatorID str
 	return posts, nil
 }
 
+func (k *Kemono) fetchPost(ctx context.Context, baseURL, service, creatorID, postID string) (*postResponse, error) {
+	// Pawchive answers the bare post, Kemono and Coomer wrap it.
+	var out struct {
+		postResponse
+		Post *postResponse `json:"post"`
+	}
+	apiPath := fmt.Sprintf("/api/v1/%s/user/%s/post/%s", service, creatorID, postID)
+	if err := k.getJSON(ctx, baseURL, apiPath, &out); err != nil {
+		return nil, err
+	}
+	post := out.Post
+	if post == nil {
+		post = &out.postResponse
+	}
+	if post.ID == "" {
+		return nil, fmt.Errorf("kemono: %w: no post in the answer for %s", site.ErrSiteChanged, postID)
+	}
+	return post, nil
+}
+
 func (k *Kemono) getJSON(ctx context.Context, baseURL, apiPath string, dest any) error {
 	// The API answers JSON only to clients that ask for text/css.
 	c := &kit.Client{
@@ -160,6 +187,15 @@ func postMeta(post postResponse, userURL *userURL) *site.Post {
 		}
 	}
 	return meta
+}
+
+func (k *Kemono) addPost(album *site.Album, post postResponse, userURL *userURL, thumbs bool) {
+	album.PostIDs = append(album.PostIDs, post.ID)
+	meta := postMeta(post, userURL)
+	if meta.URL != "" {
+		album.PostLinks = append(album.PostLinks, meta.URL)
+	}
+	k.addPostFiles(album, post, meta, userURL, thumbs)
 }
 
 func (k *Kemono) addPostFiles(album *site.Album, post postResponse, meta *site.Post, userURL *userURL, thumbs bool) {
@@ -305,6 +341,15 @@ func parseUserURL(rawURL string) (*userURL, error) {
 		return nil, fmt.Errorf("invalid user URL")
 	}
 
+	postID := ""
+	if len(parts) > 3 && parts[3] == "post" {
+		// A longer path is a revision, whose files differ from the post's.
+		if len(parts) != 5 {
+			return nil, fmt.Errorf("invalid post URL")
+		}
+		postID = parts[4]
+	}
+
 	origin := u.Scheme + "://" + u.Host
 	if moved, ok := movedHosts[host]; ok {
 		host, origin = moved, "https://"+moved
@@ -312,6 +357,7 @@ func parseUserURL(rawURL string) (*userURL, error) {
 	return &userURL{
 		service:   parts[0],
 		creatorID: parts[2],
+		postID:    postID,
 		host:      host,
 		origin:    origin,
 	}, nil
@@ -367,6 +413,7 @@ type kemonoFile struct {
 type userURL struct {
 	service   string
 	creatorID string
+	postID    string // set when the link is one post
 	host      string
 	origin    string
 }

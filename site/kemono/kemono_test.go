@@ -3,6 +3,7 @@ package kemono
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,6 +28,9 @@ func TestMatch(t *testing.T) {
 		{"https://pawchive.st/patreon/user/11111111?o=50", true},
 		{"https://coomer.st/onlyfans/user/someone", true},
 		{"https://coomer.su/onlyfans/user/someone", true},
+		{"https://kemono.cr/patreon/user/11111111/post/123", true},
+		{"https://kemono.cr/patreon/user/11111111/post", false},
+		{"https://kemono.cr/patreon/user/11111111/post/123/revision/4", false},
 		{"https://kemono.cr/patreon/post/123", false},
 		{"https://other.com/patreon/user/11111111", false},
 		{"not a url", false},
@@ -225,6 +229,40 @@ func TestResolve_ThumbnailMode(t *testing.T) {
 	}
 	if req.URL != "https://thumb.test/thumbnail/data/9e/fa/hash.png" {
 		t.Errorf("thumbnail URL = %q", req.URL)
+	}
+}
+
+// A post link fetches that post, never the creator's whole archive.
+func TestResolveSinglePost(t *testing.T) {
+	const post = `{"id":"5","user":"9","service":"onlyfans","title":"One","published":"2026-01-02T03:04:05",` +
+		`"file":{"name":"a.jpg","path":"/aa/a.jpg"},"attachments":[{"name":"b.mp4","path":"/bb/b.mp4"}]}`
+	for name, body := range map[string]string{"wrapped": `{"post":` + post + `,"videos":[]}`, "bare": post} {
+		t.Run(name, func(t *testing.T) {
+			ts := sitetest.Serve(t, map[string]string{
+				"/api/v1/onlyfans/user/9/profile": `{"id":"9","name":"jane","service":"onlyfans"}`,
+				"/api/v1/onlyfans/user/9/post/5":  body,
+				"/api/v1/onlyfans/user/9/post/6":  `{}`,
+				"/api/v1/onlyfans/user/9/post/7":  `{"post":{"id":"7"}}`,
+			})
+			k := &Kemono{HTTPClient: ts.Client(), BaseURL: ts.URL}
+			album, err := k.Resolve(context.Background(), "https://coomer.st/onlyfans/user/9/post/5", site.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sitetest.Contract(t, k, album)
+			if len(album.Files) != 2 || len(album.PostIDs) != 1 || album.PostIDs[0] != "5" {
+				t.Errorf("got %d files from posts %v, want 2 from post 5", len(album.Files), album.PostIDs)
+			}
+			if got := album.Files[0].URL; got != "https://coomer.st/onlyfans/user/9/post/5" {
+				t.Errorf("post page = %q", got)
+			}
+			if _, err := k.Resolve(context.Background(), "https://coomer.st/onlyfans/user/9/post/6", site.Options{}); !errors.Is(err, site.ErrSiteChanged) {
+				t.Errorf("an answer without a post: %v", err)
+			}
+			if _, err := k.Resolve(context.Background(), "https://coomer.st/onlyfans/user/9/post/7", site.Options{}); !site.IsNotFound(err) {
+				t.Errorf("a post without files: %v", err)
+			}
+		})
 	}
 }
 
