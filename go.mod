@@ -7,7 +7,7 @@ require (
 	github.com/Anastylosis/stash-go v0.11.0
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.9
+	github.com/spf13/pflag v1.1.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
