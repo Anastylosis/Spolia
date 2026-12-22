@@ -395,3 +395,35 @@ func (r *recordingReporter) OnAlbumComplete(_ site.Album, s, f int) {
 	r.succeeded.Store(int32(s))
 	r.failed.Store(int32(f))
 }
+
+// A host's error page, answered with 200, must not be saved as the file, nor
+// added to a partial download.
+func TestDownloadFile_RefusesWebPage(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		_, _ = w.Write([]byte("<html>try again later</html>"))
+	}))
+	defer ts.Close()
+	e := &Engine{HTTPClient: ts.Client()}
+	s := &mockSite{serverURL: ts.URL}
+	dir := t.TempDir()
+
+	dest := filepath.Join(dir, "video.mp4")
+	if err := os.WriteFile(dest+".part", []byte("half"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.downloadFile(context.Background(), s, site.File{ID: "x", Name: "video.mp4", Size: -1}, dest); err == nil {
+		t.Error("a web page was accepted as a video")
+	}
+	if _, err := os.Stat(dest); err == nil {
+		t.Error("the web page was saved")
+	}
+	if b, _ := os.ReadFile(dest + ".part"); string(b) != "half" {
+		t.Errorf("the partial download became %q", b)
+	}
+
+	page := filepath.Join(dir, "page.html")
+	if _, _, err := e.downloadFile(context.Background(), s, site.File{ID: "x", Name: "page.html", Size: -1}, page); err != nil {
+		t.Errorf("a real HTML file must download: %v", err)
+	}
+}

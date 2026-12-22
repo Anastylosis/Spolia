@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Anastylosis/Spolia/site"
 )
@@ -111,6 +113,10 @@ func (e *Engine) doDownload(ctx context.Context, s site.Site, file site.File, de
 		}
 	}
 
+	if isWebPage(resp.Header.Get("Content-Type")) && !mayBeWebPage(file.Name) {
+		return fmt.Errorf("%s: sent a web page instead of the file", req.URL.Host)
+	}
+
 	flag := os.O_WRONLY | os.O_CREATE
 	if offset > 0 {
 		flag |= os.O_APPEND
@@ -169,4 +175,18 @@ func (e *Engine) copyWithProgress(dst io.Writer, src io.Reader, file site.File, 
 			return written, readErr
 		}
 	}
+}
+
+func isWebPage(contentType string) bool {
+	t, _, _ := mime.ParseMediaType(contentType)
+	return t == "text/html" || t == "application/xhtml+xml"
+}
+
+// mayBeWebPage reports names a server may rightly send as HTML.
+func mayBeWebPage(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".html", ".htm", ".xhtml", ".php", ".txt", "":
+		return true
+	}
+	return false
 }
