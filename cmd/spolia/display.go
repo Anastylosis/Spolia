@@ -299,7 +299,7 @@ func humanError(err error) string {
 	case "unsupported_url":
 		return "no site handler matches this URL"
 	case "not_found":
-		return "not found; check the URL"
+		return "not found or empty; check the URL"
 	case "auth_required":
 		return "authentication required; give the link a password or configure site credentials (" + err.Error() + ")"
 	case "rate_limited":
