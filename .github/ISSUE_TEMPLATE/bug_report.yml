@@ -1,0 +1,58 @@
+name: Bug report
+description: A download, a name or a report that is wrong
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: >-
+        And what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: >-
+        What you ran, with the link: most bugs belong to one page of one site. If it may not be public, say which site it is and what kind of link.
+      placeholder: |
+        spolia -dd https://example.test/a/abc123
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: >-
+        Run it again with `-dd` and paste what it prints. Remove passwords, cookies and tokens.
+      render: text
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: >-
+        Output of `spolia --version`.
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: System and install method
+      description: >-
+        Such as Debian 13 with the .deb, macOS with Homebrew, or Docker.
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Config
+      description: >-
+        The part of the config file that matters here, without logins.
+      render: yaml

@@ -1,0 +1,41 @@
+name: New site
+description: Ask for a site Spolia does not support
+labels: ["enhancement"]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Site
+      description: >-
+        Its address. docs/sites.md lists what is supported, old domains included.
+    validations:
+      required: true
+
+  - type: textarea
+    id: links
+    attributes:
+      label: Example links
+      description: >-
+        One of each kind that should work: an album, a creator page, a single file. Links that will stay up help most.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: access
+    attributes:
+      label: What does it take to see the files
+      options:
+        - Nothing
+        - A free account
+        - A paid account
+        - I do not know
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: >-
+        Limits you noticed, such as slow downloads, a captcha, or links that expire.
