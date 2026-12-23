@@ -15,11 +15,12 @@ func TestIntegration_ResolveAndSign(t *testing.T) {
 	ctx := context.Background()
 	tr := &Turbo{}
 
-	album, err := tr.Resolve(ctx, sitetest.Sample(t, "turbo", ""), site.Options{})
+	sample := sitetest.Sample(t, "turbo", "")
+	album, err := tr.Resolve(ctx, sample, site.Options{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	if album.ID != "_mLcPZ7SPCu" {
+	if _, id, _ := parseTurboURL(sample); album.ID != id {
 		t.Errorf("album ID = %q", album.ID)
 	}
 	if len(album.Files) == 0 {

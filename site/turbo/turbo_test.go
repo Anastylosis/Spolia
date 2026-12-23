@@ -46,13 +46,18 @@ func TestResolveAlbum(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte(`
 			<html>
-				<head><title>Testing - turbo.cr</title></head>
+				<head><title>Testing — turbo.cr</title></head>
 				<body>
 					<h1>Testing</h1>
-					<table>
-						<tr class="file-row" data-id="f1" data-name="cat fails.mp4" data-size="62286348"></tr>
-						<tr class="file-row" data-id="f2" data-name="Cat fails2.mp4" data-size="193842875"></tr>
-					</table>
+					<script>const DOMAIN = "turbo.cr";</script>
+					<script>
+						const FILES = [
+							{ id:"f1", name:"cat fails.mp4", size: 62286348 , views: 1 , thumb:"https:\/\/static.test\/f1.jpg", dur: 0  },
+							{ id:"f2", name:"Cat \u0026 \u0022dog\u0022 \/ {2}.mp4", size: 193842875 , views: 2 , thumb:"", dur: 0  },
+
+						];
+						const watchUrl = f => "/v/" + f.id;
+					</script>
 				</body>
 			</html>`))
 	}))
@@ -83,6 +88,9 @@ func TestResolveAlbum(t *testing.T) {
 	if album.Files[0].Name != "cat fails.mp4" {
 		t.Errorf("file[0].Name = %q, want %q", album.Files[0].Name, "cat fails.mp4")
 	}
+	if want := `Cat & "dog" / {2}.mp4`; album.Files[1].Name != want {
+		t.Errorf("file[1].Name = %q, want %q", album.Files[1].Name, want)
+	}
 	if album.Files[1].Size != 193842875 {
 		t.Errorf("file[1].Size = %d, want %d", album.Files[1].Size, 193842875)
 	}
@@ -90,7 +98,7 @@ func TestResolveAlbum(t *testing.T) {
 
 func TestResolveAlbum_Empty(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("<html><body><h1>Empty</h1></body></html>"))
+		_, _ = w.Write([]byte("<html><body><h1>Empty</h1><script>const FILES = [\n\n  ];</script></body></html>"))
 	}))
 	defer ts.Close()
 
@@ -101,6 +109,29 @@ func TestResolveAlbum_Empty(t *testing.T) {
 	}
 	if !site.IsNotFound(err) {
 		t.Errorf("expected ErrNotFound, got: %v", err)
+	}
+}
+
+func TestResolveAlbum_UnknownLayout(t *testing.T) {
+	for name, body := range map[string]string{
+		"no list":         `<html><body><h1>Album</h1></body></html>`,
+		"unreadable list": `<html><body><script>const FILES = [{ key:"f1" }];</script></body></html>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(body))
+			}))
+			defer ts.Close()
+
+			tr := &Turbo{HTTPClient: ts.Client(), BaseURL: ts.URL}
+			_, err := tr.Resolve(context.Background(), "https://turbo.cr/a/changed", site.Options{})
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if site.IsNotFound(err) {
+				t.Errorf("a changed page should not read as not found: %v", err)
+			}
+		})
 	}
 }
 

@@ -3,6 +3,7 @@ package turbo
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -21,7 +22,12 @@ const (
 	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 )
 
-var idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+var (
+	idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+	filesPattern = regexp.MustCompile(`\bconst\s+FILES\s*=\s*\[\s*(\]|\{)`)
+	filePattern  = regexp.MustCompile(`\{\s*id:\s*("(?:[^"\\]|\\.)*")\s*,\s*name:\s*("(?:[^"\\]|\\.)*")\s*,\s*size:\s*(\d*)`)
+)
 
 func init() { site.Register(&Turbo{}) }
 
@@ -81,7 +87,10 @@ func (t *Turbo) resolveAlbum(ctx context.Context, id string) (*site.Album, error
 		return nil, fmt.Errorf("turbo: parse HTML: %w", err)
 	}
 
-	files := extractAlbumFiles(doc)
+	files, err := extractAlbumFiles(doc)
+	if err != nil {
+		return nil, fmt.Errorf("turbo: album %s: %w", id, err)
+	}
 	if len(files) == 0 {
 		return nil, fmt.Errorf("turbo: %w: no files in album %s", site.ErrNotFound, id)
 	}
@@ -117,31 +126,50 @@ func (t *Turbo) resolveFile(ctx context.Context, id string) (*site.Album, error)
 	}, nil
 }
 
-func extractAlbumFiles(doc *goquery.Document) []site.File {
-	var files []site.File
-
-	doc.Find(".file-row[data-id][data-name]").Each(func(_ int, s *goquery.Selection) {
-		id, _ := s.Attr("data-id")
-		name, _ := s.Attr("data-name")
-		if id == "" || name == "" {
-			return
+// The page lists its files in an inline script: const FILES = [{ id:"…", name:"…", size: 1 , … }].
+func extractAlbumFiles(doc *goquery.Document) ([]site.File, error) {
+	script, empty, found := "", false, false
+	doc.Find("script").EachWithBreak(func(_ int, s *goquery.Selection) bool {
+		text := s.Text()
+		loc := filesPattern.FindStringSubmatchIndex(text)
+		if loc == nil {
+			return true
 		}
-
-		var size int64 = -1
-		if sizeStr, ok := s.Attr("data-size"); ok {
-			if n, err := strconv.ParseInt(sizeStr, 10, 64); err == nil {
-				size = n
-			}
-		}
-
-		files = append(files, site.File{
-			ID:   id,
-			Name: name,
-			Size: size,
-		})
+		script, empty, found = text[loc[0]:], text[loc[2]:loc[3]] == "]", true
+		return false
 	})
+	if !found {
+		return nil, errors.New("no file list in the page; the site may have changed")
+	}
+	if empty {
+		return nil, nil
+	}
 
-	return files
+	var files []site.File
+	for _, m := range filePattern.FindAllStringSubmatch(script, -1) {
+		var id, name string
+		if err := json.Unmarshal([]byte(m[1]), &id); err != nil {
+			return nil, fmt.Errorf("file ID %s: %w", m[1], err)
+		}
+		if err := json.Unmarshal([]byte(m[2]), &name); err != nil {
+			return nil, fmt.Errorf("file name %s: %w", m[2], err)
+		}
+		if id == "" {
+			continue
+		}
+		if name == "" {
+			name = id
+		}
+		size, err := strconv.ParseInt(m[3], 10, 64)
+		if err != nil {
+			size = -1
+		}
+		files = append(files, site.File{ID: id, Name: name, Size: size})
+	}
+	if len(files) == 0 {
+		return nil, errors.New("could not read the file list; the site may have changed")
+	}
+	return files, nil
 }
 
 func extractAlbumTitle(doc *goquery.Document) string {
@@ -150,7 +178,7 @@ func extractAlbumTitle(doc *goquery.Document) string {
 	}
 
 	title := strings.TrimSpace(doc.Find("title").First().Text())
-	title = strings.TrimSuffix(title, " - turbo.cr")
+	title = strings.TrimSuffix(title, " — turbo.cr")
 	return strings.TrimSpace(title)
 }
 
