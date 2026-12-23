@@ -19,7 +19,7 @@ Spolia resolves supported album, folder, creator, and post URLs into downloadabl
 | Cyberdrop | `https://cyberdrop.cr/a/<id>`, `https://cyberdrop.cr/f/<id>` | Public albums and single files with signed CDN links. |
 | Cyberfile | `https://cyberfile.me/folder/<id>/<name>`, `https://cyberfile.me/<id>` | Public folders, with their subfolders, and single files. |
 | Erome | `https://www.erome.com/a/<id>`, `https://www.erome.com/<username>` | Albums and user profiles. Writes `post-links.txt` for profiles. |
-| Filester | `https://filester.me/f/<slug>`, `https://filester.me/d/<slug>` (also `filester.si`, `filester.gg`) | Public folders with HTML pagination, single files, plus generated CDN links. |
+| Filester | `https://filester.me/f/<slug>`, `https://filester.me/d/<slug>` (also `filester.si`, `filester.gg`) | Public folders, with their subfolders, and single files. |
 | Gofile | `https://gofile.io/d/<id>` | Guest mode by default. Uses a configured token if provided. |
 | GoonBox | `https://goonbox.cr/a/<id>`, `https://goonbox.cr/img/<id>`, `https://goonbox.cr/u/<username>` | Image albums, single images and user pages. Takes old JPG (`jpg7.cr` and earlier) album and image links. |
 | Instagram | `https://www.instagram.com/<username>/`, `https://www.instagram.com/reel/<shortcode>/` | Profile media and direct reels; needs your login cookies (`--cookies`). Writes `post-links.txt`; profile filenames use `YYMMDD_<shortcode>.ext` (`_N` for each item of a carousel), reel filenames `YYMMDD_reel_<shortcode>.ext`. |

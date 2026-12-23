@@ -120,7 +120,9 @@ https://filester.me/d/<slug>
 
 Notes:
 
-- Resolves public folder pages and follows pagination.
+- Resolves public folders, with their subfolders, and single files. Files keep their folder path below the album.
+- Waits half a second between folder pages, so a large tree takes a while to list. The limit is 10000 folders per link.
+- If any subfolder cannot be read, the whole link fails instead of leaving files out.
 - Generates final download links through Filester's public v2 download API, on the CDN server it names.
 
 ## Gofile

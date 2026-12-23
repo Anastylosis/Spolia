@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 
@@ -184,6 +185,89 @@ func TestResolve_Empty(t *testing.T) {
 	}
 	if !site.IsNotFound(err) {
 		t.Errorf("expected ErrNotFound, got: %v", err)
+	}
+}
+
+func folderPage(title, body string) string {
+	return "<html><head><title>" + title + " | filester.me</title></head><body><h1>" + title + "</h1>" + body + "</body></html>"
+}
+
+func folderCard(slug, name string) string {
+	return `<a href="/f/` + slug + `" class="subfolder-item"><div class="subfolder-name">` + name + `</div></a>`
+}
+
+func fileCard(slug, name string) string {
+	return `<div class="file-item" data-name="` + name + `" data-size="10" onclick="window.location.href='/d/` + slug + `'"></div>`
+}
+
+func servePages(t *testing.T, pages map[string]string) *Filester {
+	t.Helper()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := pages[strings.TrimPrefix(r.URL.Path, "/f/")+"?"+r.URL.Query().Get("page")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(ts.Close)
+	return &Filester{HTTPClient: ts.Client(), BaseURL: ts.URL, delay: time.Millisecond}
+}
+
+func TestResolve_Subfolders(t *testing.T) {
+	next := `<a href="?page=2">2</a>`
+	f := servePages(t, map[string]string{
+		// The root has no files of its own.
+		"root?1": folderPage("Root", folderCard("one", "One &#43; Two")+folderCard("odd", "a/b")+folderCard("dots", "..")+folderCard("none", "Empty")),
+		// A paged folder repeats its subfolders on each page.
+		"one?1":  folderPage("One + Two", folderCard("deep", "Deep")+fileCard("f1", "1.mp4")+next),
+		"one?2":  folderPage("One + Two", folderCard("deep", "Deep")+fileCard("f2", "2.mp4")),
+		"odd?1":  folderPage("a/b", fileCard("f3", "3.mp4")),
+		"dots?1": folderPage("..", fileCard("f4", "4.mp4")),
+		"none?1": folderPage("Empty", ""),
+		// A link back up must not loop, nor a file listed twice repeat.
+		"deep?1": folderPage("Deep", folderCard("root", "Root")+fileCard("f5", "1.mp4")+fileCard("f1", "1.mp4")),
+	})
+	album, err := f.Resolve(context.Background(), "https://filester.me/f/root", site.Options{})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	sitetest.Album(t, f, album)
+	if album.Name != "Root" {
+		t.Errorf("album Name = %q, want Root", album.Name)
+	}
+	want := map[string]string{
+		"f1": "One + Two", "f2": "One + Two", "f3": "a_b", "f4": "dots", "f5": "One + Two/Deep",
+	}
+	if len(album.Files) != len(want) {
+		t.Errorf("got %d files, want %d", len(album.Files), len(want))
+	}
+	for _, file := range album.Files {
+		if file.Folder != want[file.ID] {
+			t.Errorf("%s: Folder = %q, want %q", file.ID, file.Folder, want[file.ID])
+		}
+	}
+}
+
+func TestResolve_OnlyEmptySubfolders(t *testing.T) {
+	f := servePages(t, map[string]string{
+		"root?1": folderPage("Root", folderCard("none", "Empty")),
+		"none?1": folderPage("Empty", ""),
+	})
+	_, err := f.Resolve(context.Background(), "https://filester.me/f/root", site.Options{})
+	if !site.IsNotFound(err) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+// A partial listing would look complete, so a failed subfolder fails the link.
+func TestResolve_SubfolderFails(t *testing.T) {
+	f := servePages(t, map[string]string{
+		"root?1": folderPage("Root", fileCard("f1", "1.mp4")+folderCard("gone", "Gone")),
+	})
+	if _, err := f.Resolve(context.Background(), "https://filester.me/f/root", site.Options{}); err == nil {
+		t.Error("expected an error for a subfolder that cannot be read")
 	}
 }
 

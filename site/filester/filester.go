@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	neturl "net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,6 +21,8 @@ import (
 const (
 	defaultBaseURL = "https://filester.me"
 	defaultCDNURL  = "https://cn1.filester.me"
+	maxFolders     = 10000
+	maxPages       = 1000
 	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
@@ -33,6 +36,7 @@ type Filester struct {
 	HTTPClient *http.Client
 	BaseURL    string
 	CDNURL     string
+	delay      time.Duration
 }
 
 func (f *Filester) Name() string { return "filester" }
@@ -55,29 +59,78 @@ func (f *Filester) Resolve(ctx context.Context, url string, _ site.Options) (*si
 		return f.resolveFile(ctx, baseURL, slug)
 	}
 
-	album := &site.Album{ID: slug}
+	return f.resolveFolder(ctx, baseURL, slug)
+}
 
-	for page := 1; ; page++ {
-		pageURL := fmt.Sprintf("%s/f/%s?page=%d", baseURL, slug, page)
-		title, files, hasNext, err := f.parsePage(ctx, pageURL, baseURL, page)
-		if err != nil {
-			return nil, err
+type folder struct{ slug, name, path string }
+
+// resolveFolder reads a folder and everything below it.
+func (f *Filester) resolveFolder(ctx context.Context, baseURL, root string) (*site.Album, error) {
+	album := &site.Album{ID: root}
+	queue := []folder{{slug: root}}
+	queued := map[string]bool{root: true}
+	seen := map[string]bool{}
+	for i := 0; i < len(queue); i++ {
+		if i >= maxFolders {
+			return nil, fmt.Errorf("filester: more than %d folders in %s", maxFolders, root)
 		}
-
-		if page == 1 {
-			album.Name = title
-			if len(files) == 0 {
-				return nil, fmt.Errorf("filester: %w: album %s", site.ErrNotFound, slug)
+		at := queue[i]
+		for page := 1; ; page++ {
+			if page > maxPages {
+				return nil, fmt.Errorf("filester: %w: more than %d pages in folder %s", site.ErrSiteChanged, maxPages, at.slug)
+			}
+			if i > 0 || page > 1 {
+				if err := f.wait(ctx); err != nil {
+					return nil, err
+				}
+			}
+			doc, err := f.fetchDoc(ctx, fmt.Sprintf("%s/f/%s?page=%d", baseURL, at.slug, page), baseURL)
+			if err != nil {
+				return nil, err
+			}
+			if i == 0 && page == 1 {
+				album.Name = extractTitle(doc)
+			}
+			files, hasNext := extractFiles(doc, page)
+			for _, file := range files {
+				if seen[file.ID] {
+					continue
+				}
+				seen[file.ID] = true
+				file.URL = baseURL + "/d/" + file.ID
+				file.Folder = at.path
+				album.Files = append(album.Files, file)
+			}
+			for _, sub := range extractFolders(doc) {
+				if queued[sub.slug] {
+					continue
+				}
+				queued[sub.slug] = true
+				sub.path = path.Join(at.path, sub.name)
+				queue = append(queue, sub)
+			}
+			if !hasNext {
+				break
 			}
 		}
-
-		album.Files = append(album.Files, files...)
-		if !hasNext {
-			break
-		}
 	}
-
+	if len(album.Files) == 0 {
+		return nil, fmt.Errorf("filester: %w: no files in folder %s", site.ErrNotFound, root)
+	}
 	return album, nil
+}
+
+func (f *Filester) wait(ctx context.Context) error {
+	d := f.delay
+	if d == 0 {
+		d = 500 * time.Millisecond
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
 }
 
 // resolveFile makes a one-file album from a /d/ link. The file page gives
@@ -167,20 +220,6 @@ func (f *Filester) fetchDoc(ctx context.Context, pageURL, baseURL string) (*goqu
 	return doc, nil
 }
 
-func (f *Filester) parsePage(ctx context.Context, pageURL string, baseURL string, page int) (string, []site.File, bool, error) {
-	doc, err := f.fetchDoc(ctx, pageURL, baseURL)
-	if err != nil {
-		return "", nil, false, err
-	}
-
-	title := extractTitle(doc)
-	files, hasNext := extractFiles(doc, page)
-	for i := range files {
-		files[i].URL = baseURL + "/d/" + files[i].ID
-	}
-	return title, files, hasNext, nil
-}
-
 // extractTitle reads the folder name. The 2026 redesign dropped the
 // .folder-title class, so a plain h1 and then <title> are fallbacks.
 func extractTitle(doc *goquery.Document) string {
@@ -193,6 +232,27 @@ func extractTitle(doc *goquery.Document) string {
 }
 
 var slugPattern = regexp.MustCompile(`/d/([a-zA-Z0-9_-]+)`)
+
+var folderPattern = regexp.MustCompile(`/f/([a-zA-Z0-9_-]+)`)
+
+// extractFolders reads the subfolder cards. A name is one folder, whatever
+// it contains; without a usable one the slug stands in.
+func extractFolders(doc *goquery.Document) []folder {
+	var subs []folder
+	doc.Find("a.subfolder-item[href]").Each(func(_ int, s *goquery.Selection) {
+		m := folderPattern.FindStringSubmatch(s.AttrOr("href", ""))
+		if m == nil {
+			return
+		}
+		name := strings.TrimSpace(s.Find(".subfolder-name").First().Text())
+		name = strings.NewReplacer("/", "_", `\`, "_").Replace(name)
+		if name == "" || name == "." || name == ".." {
+			name = m[1]
+		}
+		subs = append(subs, folder{slug: m[1], name: name})
+	})
+	return subs
+}
 
 func extractFiles(doc *goquery.Document, currentPage int) ([]site.File, bool) {
 	var files []site.File
