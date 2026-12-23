@@ -3,7 +3,7 @@ module github.com/Anastylosis/Spolia
 go 1.26.12
 
 require (
-	github.com/Anastylosis/cove-go v0.2.0
+	github.com/Anastylosis/cove-go v1.0.0
 	github.com/Anastylosis/stash-go v1.1.0
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/spf13/cobra v1.10.2
