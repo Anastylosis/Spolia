@@ -82,7 +82,7 @@ jobs:
         sudo dpkg -i spolia_*_amd64.deb
 
         # Fedora / RHEL
-        sudo rpm -i spolia_*_amd64.rpm
+        sudo rpm -i spolia-*.x86_64.rpm
         ```
 
         Or build from source:
