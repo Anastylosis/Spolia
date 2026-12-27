@@ -28,6 +28,8 @@ func TestMatch(t *testing.T) {
 		{"https://bunkr.cr/x/abc", false},
 		{"https://other.test/a/Z64Hzaqy", false},
 		{"not a url", false},
+		{"https://bunkrr.su/a/Z64Hzaqy", true},
+		{"https://bunkr.cr.evil.test/a/Z64Hzaqy", false},
 
 		// File slugs are filenames, so they carry an extension. Rejecting the
 		// dot made every direct /f/ URL unroutable.

@@ -512,9 +512,9 @@ func parseBunkrURL(rawURL string) (string, string, error) {
 }
 
 func isBunkrHost(host string) bool {
-	return strings.HasPrefix(host, "bunkr.") ||
-		strings.HasPrefix(host, "bunkrr.") ||
-		host == "bunkr.cr" ||
+	// Bunkr moves between top-level domains: bunkr.<any>, but nothing longer.
+	name, tld, _ := strings.Cut(host, ".")
+	return (name == "bunkr" || name == "bunkrr") && tld != "" && !strings.Contains(tld, ".") ||
 		host == "www.bunkr.cr" ||
 		host == "bunkr-albums.io" ||
 		host == "www.bunkr-albums.io" ||

@@ -28,7 +28,7 @@ const (
 
 // albumPattern matches a folder (/f/) or a single file (/d/) on any of
 // filester's domains.
-var albumPattern = regexp.MustCompile(`(?:https?://)?(?:www\.)?(filester\.(?:me|si|gg))/([fd])/([a-zA-Z0-9_-]+)`)
+var albumPattern = regexp.MustCompile(`^(?:(?i:https?)://)?(?:www\.)?(filester\.(?:me|si|gg))/([fd])/([a-zA-Z0-9_-]+)`)
 
 func init() { site.Register(&Filester{}) }
 

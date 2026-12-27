@@ -36,6 +36,8 @@ func TestMatch(t *testing.T) {
 		{"https://filester.me/x/abc123", false},
 		{"https://other.com/f/abc123", false},
 		{"not a url", false},
+		{"HTTPS://filester.me/f/abc123", true},
+		{"http://localhost/https://filester.me/f/abc123", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.url, func(t *testing.T) {
