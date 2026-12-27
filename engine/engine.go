@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +34,9 @@ type Engine struct {
 	Progress      ProgressReporter
 	HTTPClient    *http.Client
 	NoResume      bool
+	// KeepExisting fails a file with ErrExists when a different file already
+	// has its name, instead of replacing that file.
+	KeepExisting bool
 	// Layout places each file under OutputDir; the zero value uses the defaults.
 	Layout layout.Layout
 	// Records writes a source record beside each file (see package record).
@@ -42,6 +47,9 @@ type Engine struct {
 	// possibly from several goroutines at once.
 	OnDone func(file site.File, path string, present bool)
 }
+
+// ErrExists is a file left alone because another is in its place (KeepExisting).
+var ErrExists = errors.New("a different file with this name is already there")
 
 // Result counts what Run did with an album's files.
 type Result struct {
@@ -95,7 +103,7 @@ func (e *Engine) Run(ctx context.Context, s site.Site, album *site.Album) (Resul
 	if err != nil {
 		return res, err
 	}
-	if err := writePostLinks(commonDir(paths, e.OutputDir), album.PostLinks); err != nil {
+	if err := e.writePostLinks(commonDir(paths, e.OutputDir), album.PostLinks); err != nil {
 		return res, fmt.Errorf("write post links: %w", err)
 	}
 
@@ -139,7 +147,7 @@ func (e *Engine) Run(ctx context.Context, s site.Site, album *site.Album) (Resul
 				}
 				defer e.Gate.Release(1)
 			}
-			present, n, err := e.downloadFile(ctx, s, file, dest)
+			present, n, err := e.fetch(ctx, s, file, dest)
 			var recErr error
 			if err == nil && e.Records {
 				recErr = e.writeRecord(s.Name(), album, album.Files[i], dest)
@@ -181,10 +189,32 @@ func (e *Engine) Run(ctx context.Context, s site.Site, album *site.Album) (Resul
 	return res, nil
 }
 
+// fetch is downloadFile with a panic turned into that file's failure.
+func (e *Engine) fetch(ctx context.Context, s site.Site, file site.File, dest string) (present bool, n int64, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("panic: %s: %v\n%s", file.Name, p, debug.Stack())
+			err = fmt.Errorf("unexpected failure in the %s handler: %v", s.Name(), p)
+			e.progress().OnFileComplete(file, err)
+		}
+	}()
+	return e.downloadFile(ctx, s, file, dest)
+}
+
 // paths returns each file's destination, making names unique within the album.
 func (e *Engine) paths(siteName string, album *site.Album) ([]string, error) {
 	paths := make([]string, len(album.Files))
 	taken := make(map[string]bool, len(album.Files))
+	// used covers the names Spolia writes beside a file, too.
+	used := func(p string) bool {
+		p = strings.ToLower(p)
+		for _, suffix := range []string{"", partSuffix, ownPartSuffix, record.Suffix} {
+			if taken[p+suffix] || suffix != "" && taken[strings.TrimSuffix(p, suffix)] && strings.HasSuffix(p, suffix) {
+				return true
+			}
+		}
+		return len(album.PostLinks) > 0 && filepath.Base(p) == postLinksName
+	}
 	for i, f := range album.Files {
 		rel, err := e.Layout.Path(siteName, album, f)
 		if err != nil {
@@ -192,7 +222,7 @@ func (e *Engine) paths(siteName string, album *site.Album) ([]string, error) {
 		}
 		p := filepath.Join(e.OutputDir, rel)
 		ext := filepath.Ext(p)
-		for n := 2; taken[strings.ToLower(p)]; n++ {
+		for n := 2; used(p); n++ {
 			p = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(filepath.Join(e.OutputDir, rel), ext), n, ext)
 		}
 		taken[strings.ToLower(p)] = true
@@ -202,8 +232,10 @@ func (e *Engine) paths(siteName string, album *site.Album) ([]string, error) {
 }
 
 func (e *Engine) writeRecord(siteName string, album *site.Album, file site.File, dest string) error {
-	if _, err := os.Stat(record.Path(dest)); err == nil {
+	if _, err := os.Lstat(record.Path(dest)); err == nil {
 		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("write source record: %w", err)
 	}
 	if err := record.Write(dest, record.New(siteName, album, file, time.Now())); err != nil {
 		return fmt.Errorf("write source record: %w", err)
@@ -225,25 +257,40 @@ func commonDir(paths []string, root string) string {
 	return dir
 }
 
-// writePostLinks adds links to post-links.txt, keeping the ones already there:
+const postLinksName = "post-links.txt"
+
+// writePostLinks adds links to post-links.txt, keeping what is already there:
 // a run that stops listing early knows only the newest posts.
-func writePostLinks(dir string, links []string) error {
+func (e *Engine) writePostLinks(dir string, links []string) error {
 	if len(links) == 0 {
 		return nil
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := e.mkdir(dir); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "post-links.txt")
-	var all []string
-	have := map[string]bool{}
-	if data, err := os.ReadFile(path); err == nil {
-		for _, l := range strings.Split(string(data), "\n") {
-			if l = strings.TrimSpace(l); l != "" && !have[l] {
-				have[l] = true
-				all = append(all, l)
+	path := filepath.Join(dir, postLinksName)
+	mode := fs.FileMode(0o644)
+	if info, err := os.Lstat(path); err == nil {
+		if !info.Mode().IsRegular() {
+			if e.KeepExisting {
+				return fmt.Errorf("%s: %w", postLinksName, ErrExists)
+			}
+			if path, err = filepath.EvalSymlinks(path); err != nil {
+				return err
+			}
+			if info, err = os.Stat(path); err != nil {
+				return err
 			}
 		}
+		mode = info.Mode().Perm()
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	have := map[string]bool{}
+	for _, l := range strings.Split(string(data), "\n") {
+		have[strings.TrimSpace(l)] = true
 	}
 	var fresh []string
 	for _, l := range links {
@@ -255,6 +302,23 @@ func writePostLinks(dir string, links []string) error {
 	if len(fresh) == 0 {
 		return nil
 	}
-	all = append(fresh, all...)
-	return os.WriteFile(path, []byte(strings.Join(all, "\n")+"\n"), 0o644)
+	return replaceFile(path, append([]byte(strings.Join(fresh, "\n")+"\n"), data...), mode)
+}
+
+// replaceFile writes beside path and renames, so that a full disk or a stop
+// leaves the old file.
+func replaceFile(path string, data []byte, mode fs.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".spolia-links-*")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	err = errors.Join(err, tmp.Chmod(mode), tmp.Close())
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
 }

@@ -369,3 +369,20 @@ func TestRunExpands(t *testing.T) {
 		t.Errorf("post/9 err = %v", res[4].Err)
 	}
 }
+
+type doneEvents struct{ done int }
+
+func (*doneEvents) LinkStarted(*LinkResult)                      {}
+func (*doneEvents) LinkResolved(*LinkResult)                     {}
+func (e *doneEvents) LinkDone(*LinkResult)                       { e.done++ }
+func (*doneEvents) Progress(*LinkResult) engine.ProgressReporter { return engine.NoopReporter{} }
+
+func TestABrokenExpansionIsOneFailure(t *testing.T) {
+	forum := &fakeForum{fakeSite: fakeSite{name: "forum"}, posts: map[string]*site.Expansion{"https://forum/post/1": nil}}
+	ev := &doneEvents{}
+	r := &Runner{Match: func(string) site.Site { return forum }, Events: ev}
+	res := r.Run(context.Background(), []input.Link{{URL: "https://forum/post/1"}})
+	if len(res) != 1 || res[0].Status != Failed || res[0].Err == nil || ev.done != 1 {
+		t.Errorf("%+v, reported %d times", res[0], ev.done)
+	}
+}

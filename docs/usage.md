@@ -355,6 +355,8 @@ When the download completes, the `.part` file is renamed to the final filename.
 Default behavior:
 
 - If the final file exists and size matches, Spolia skips it.
+- If a `.spolia-part` file exists, left by a download through an
+  [AI app](mcp.md), Spolia goes on with it.
 - If a `.part` file exists, Spolia tries an HTTP range request and resumes.
 - If the server rejects the range, Spolia restarts that file.
 

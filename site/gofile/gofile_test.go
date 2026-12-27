@@ -348,3 +348,33 @@ func TestDefaults(t *testing.T) {
 		t.Errorf("Limits().DownloadDelay = %v, want 10s", g.Limits().DownloadDelay)
 	}
 }
+
+func TestMemoryOnlyLeavesTheTokenFileAlone(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
+	for _, name := range []string{"SPOLIA_GOFILE_TOKEN", "MSD_GOFILE_TOKEN", "GOFILE_TOKEN"} {
+		t.Setenv(name, "")
+	}
+	if err := saveCachedToken("from-file"); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, _ = w.Write([]byte(`{"status":"ok","data":{"token":"guest"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"error-notPremium"}`))
+	}))
+	defer ts.Close()
+	g := &Gofile{HTTPClient: ts.Client(), APIURL: ts.URL, MemoryOnly: true}
+	if _, err := g.Resolve(context.Background(), "https://gofile.io/d/x", site.Options{}); !site.IsAuthRequired(err) {
+		t.Fatal(err)
+	}
+	if err := g.ensureAccount(context.Background()); err != nil || g.accountToken != "guest" {
+		t.Errorf("token %q, %v; the refused one must not come back", g.accountToken, err)
+	}
+	if token, err := loadCachedToken(); err != nil || token != "from-file" {
+		t.Errorf("token file %q, %v", token, err)
+	}
+}

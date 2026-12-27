@@ -35,8 +35,13 @@ type Gofile struct {
 	HTTPClient *http.Client
 	APIURL     string
 
+	// MemoryOnly keeps guest accounts out of the token file, for callers that
+	// must not write.
+	MemoryOnly bool
+
 	mu           sync.Mutex
 	accountToken string
+	fileRefused  bool // the token file's token did not work
 }
 
 func (g *Gofile) Name() string { return "gofile" }
@@ -175,7 +180,7 @@ func (g *Gofile) ensureAccount(ctx context.Context) error {
 		return nil
 	}
 
-	if token, err := loadCachedToken(); err == nil && token != "" {
+	if token, err := loadCachedToken(); err == nil && token != "" && !g.fileRefused {
 		g.accountToken = token
 		return nil
 	}
@@ -185,7 +190,9 @@ func (g *Gofile) ensureAccount(ctx context.Context) error {
 		return err
 	}
 	g.accountToken = token
-	_ = saveCachedToken(token)
+	if !g.MemoryOnly {
+		_ = saveCachedToken(token)
+	}
 	return nil
 }
 
@@ -281,8 +288,11 @@ func (g *Gofile) fetchContents(ctx context.Context, contentID, password string) 
 		// Invalidate cached token and report clearly
 		g.mu.Lock()
 		g.accountToken = ""
+		g.fileRefused = g.MemoryOnly
 		g.mu.Unlock()
-		_ = removeCachedToken()
+		if !g.MemoryOnly {
+			_ = removeCachedToken()
+		}
 		return nil, fmt.Errorf("gofile: %w: API requires a premium account or valid SPOLIA_GOFILE_TOKEN", site.ErrAuthRequired)
 	case "error-rateLimit":
 		return nil, fmt.Errorf("gofile: %w", site.ErrRateLimited)

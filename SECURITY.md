@@ -13,6 +13,10 @@ Spolia handles credentials in one place:
 - Use the `SPOLIA_GOFILE_TOKEN` (or `GOFILE_TOKEN`) environment variable instead of putting your token in `config.yaml`. Config files on disk are readable by any process running as your user.
 - Never commit `config.yaml` to version control. The `.gitignore` does not cover it since it lives outside the repo (XDG config directory), but be careful if you copy it into the project.
 
+## AI apps
+
+`spolia mcp` lets an AI app start downloads. Names and texts from the sites reach that AI and may try to steer it, so the server takes only links of supported sites, never replaces or deletes a file, refuses file downloads from local addresses (unless a proxy is set), and offers no tool for passwords, cookies, folders or the config. Known secrets are removed from its answers. See [docs/mcp.md](docs/mcp.md).
+
 ## Network
 
 Spolia downloads from live, untrusted third-party file-hosting sites: it resolves album/folder/creator/post pages into file lists, then fetches the resulting (often signed, short-lived) CDN links directly to disk. Every URL and filename involved originates from a site Spolia does not control.

@@ -1,9 +1,12 @@
 package engine
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"mime"
 	"net/http"
@@ -17,18 +20,27 @@ import (
 // downloadFile reports whether the file was already complete and how many
 // bytes this call wrote.
 func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, destPath string) (bool, int64, error) {
-	partPath := destPath + ".part"
-	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
+	if err := e.mkdir(filepath.Dir(destPath)); err != nil {
 		return false, 0, fmt.Errorf("create output directory: %w", err)
 	}
 
-	if info, err := os.Stat(destPath); err == nil {
-		if file.Size <= 0 || info.Size() == file.Size {
-			log.Printf("skip complete: %s (%d bytes)", destPath, info.Size())
+	if size, ok := Complete(destPath, file); ok {
+		log.Printf("skip complete: %s (%d bytes)", destPath, size)
+		e.progress().OnFileStart(file)
+		e.progress().OnFileProgress(file, size, file.Size)
+		if p, ok := e.progress().(PresentReporter); ok {
+			p.OnFilePresent(file)
+		}
+		e.progress().OnFileComplete(file, nil)
+		return true, 0, nil
+	}
+	partPath := e.partPath(destPath)
+	if e.KeepExisting {
+		err := keep(destPath, partPath)
+		if err != nil {
 			e.progress().OnFileStart(file)
-			e.progress().OnFileProgress(file, info.Size(), file.Size)
-			e.progress().OnFileComplete(file, nil)
-			return true, 0, nil
+			e.progress().OnFileComplete(file, err)
+			return false, 0, err
 		}
 	}
 	var before int64
@@ -57,6 +69,60 @@ func (e *Engine) downloadFile(ctx context.Context, s site.Site, file site.File, 
 		n = max(info.Size()-before, 0)
 	}
 	return false, n, nil
+}
+
+// Complete reports whether dest already holds the file, and its size. Without
+// a size from the site, any file of that name counts.
+func Complete(dest string, file site.File) (int64, bool) {
+	info, err := os.Stat(dest)
+	if err != nil || info.IsDir() || file.Size > 0 && info.Size() != file.Size {
+		return 0, false
+	}
+	return info.Size(), true
+}
+
+const (
+	partSuffix = ".part"
+	// ownPartSuffix is used with KeepExisting, where a .part file could be
+	// somebody else's.
+	ownPartSuffix = ".spolia-part"
+)
+
+// partPath is where the file is written until it is complete. A run without
+// KeepExisting goes on with what one with it left.
+func (e *Engine) partPath(dest string) string {
+	own := dest + ownPartSuffix
+	if e.KeepExisting {
+		return own
+	}
+	if info, err := os.Lstat(own); err == nil && info.Mode().IsRegular() {
+		return own
+	}
+	return dest + partSuffix
+}
+
+// keep refuses to write where something else is. Lstat, so that a link counts
+// as itself and one to nowhere counts too.
+func keep(dest, part string) error {
+	if _, err := os.Lstat(dest); !errors.Is(err, fs.ErrNotExist) {
+		return cmp.Or(err, ErrExists)
+	}
+	info, err := os.Lstat(part)
+	if err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("%s: %w", filepath.Base(part), ErrExists)
+	}
+	return nil
+}
+
+// mkdir makes a folder. With KeepExisting not the output folder itself: when
+// that is gone, its disk is, and the files would land in its mount point.
+func (e *Engine) mkdir(dir string) error {
+	if e.KeepExisting {
+		if _, err := os.Stat(e.OutputDir); err != nil {
+			return fmt.Errorf("the download folder is gone: %w", err)
+		}
+	}
+	return os.MkdirAll(dir, 0o755)
 }
 
 func (e *Engine) doDownload(ctx context.Context, s site.Site, file site.File, destPath, partPath string) error {
@@ -152,7 +218,23 @@ func (e *Engine) doDownload(ctx context.Context, s site.Site, file site.File, de
 	}
 	closed = true
 
+	if e.KeepExisting {
+		return renameNew(partPath, destPath)
+	}
 	return os.Rename(partPath, destPath)
+}
+
+// renameNew renames without replacing a file that appeared meanwhile. A hard
+// link does that in one step; where there are none, a check has to do.
+func renameNew(from, to string) error {
+	err := os.Link(from, to)
+	if err == nil {
+		return os.Remove(from)
+	}
+	if _, statErr := os.Lstat(to); statErr == nil || errors.Is(err, fs.ErrExist) {
+		return ErrExists
+	}
+	return os.Rename(from, to)
 }
 
 func (e *Engine) copyWithProgress(dst io.Writer, src io.Reader, file site.File, offset int64) (int64, error) {

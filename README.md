@@ -227,6 +227,13 @@ spolia --missing=cove 'https://bunkr.cr/a/<id>'
 spolia --missing=~/Videos --dry-run 'https://filester.si/f/<slug>'
 ```
 
+Let an AI app such as Claude Desktop preview and download for you, without
+replacing or deleting anything:
+
+```bash
+claude mcp add spolia -- spolia mcp
+```
+
 Use a password for protected albums:
 
 ```bash
@@ -299,6 +306,7 @@ See [docs/configuration.md](docs/configuration.md) for every config key and cred
 |---|---|
 | [docs/usage.md](docs/usage.md) | CLI flags, examples, output behavior, and troubleshooting |
 | [docs/json-output.md](docs/json-output.md) | `--format json` lines for scripts |
+| [docs/mcp.md](docs/mcp.md) | `spolia mcp` for AI apps: tools, setup, what the AI sees |
 | [docs/configuration.md](docs/configuration.md) | Config file reference, environment variables, credential precedence |
 | [docs/sites.md](docs/sites.md) | Supported sites, URL patterns, site-specific notes |
 | [docs/state.md](docs/state.md) | What Spolia remembers between runs, and how `--new` uses it |

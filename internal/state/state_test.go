@@ -154,3 +154,32 @@ func TestReadOnly(t *testing.T) {
 		t.Error("a read-only open created the state directory")
 	}
 }
+
+func TestReadOnlyLeavesNothingBehind(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	before, _ := os.ReadFile(path)
+	if d, err = OpenReadOnly(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Follows(); err != nil {
+		t.Error(err)
+	}
+	_ = d.Close()
+	after, _ := os.ReadFile(path)
+	if files, _ := os.ReadDir(dir); len(files) != 1 || string(before) != string(after) {
+		t.Errorf("left %v", files)
+	}
+
+	if err := os.WriteFile(path, []byte("this is no database, however long it is"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenReadOnly(path); err == nil {
+		t.Error("opened garbage")
+	}
+}

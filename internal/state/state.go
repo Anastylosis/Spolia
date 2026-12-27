@@ -86,14 +86,9 @@ func Open(path string) (*DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	var v int
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+	if err := checkVersion(db, path); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("state %s: %w", path, err)
-	}
-	if v > schemaVersion {
-		_ = db.Close()
-		return nil, fmt.Errorf("state %s was written by a newer Spolia (schema %d)", path, v)
+		return nil, err
 	}
 	if _, err := db.Exec(schema); err != nil {
 		_ = db.Close()
@@ -106,17 +101,33 @@ func Open(path string) (*DB, error) {
 	return &DB{db: db}, nil
 }
 
+func checkVersion(db *sql.DB, path string) error {
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return fmt.Errorf("state %s: %w", path, err)
+	}
+	if v > schemaVersion {
+		return fmt.Errorf("state %s was written by a newer Spolia (schema %d)", path, v)
+	}
+	return nil
+}
+
 // OpenReadOnly opens the state for a dry run. A missing file is an empty
-// state, and nothing is created or written.
+// state, and nothing is created or changed. Not mode=ro: that leaves -wal and
+// -shm files behind.
 func OpenReadOnly(path string) (*DB, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return &DB{readOnly: true}, nil
 	}
-	db, err := sql.Open("sqlite", "file:"+uriEscaper.Replace(path)+"?mode=ro&_pragma=busy_timeout(10000)")
+	db, err := sql.Open("sqlite", "file:"+uriEscaper.Replace(path)+"?mode=rw&_pragma=busy_timeout(10000)&_pragma=query_only(1)")
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
+	if err := checkVersion(db, path); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &DB{db: db, readOnly: true}, nil
 }
 

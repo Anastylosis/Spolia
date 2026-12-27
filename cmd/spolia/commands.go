@@ -24,8 +24,6 @@ import (
 
 // newCommands builds the subcommands. code and ran are shared with execute,
 // which turns errors into exit codes and JSON.
-// newCommands builds the subcommands. code and ran are shared with execute,
-// which turns errors into exit codes and JSON.
 func newCommands(stdin io.Reader, stdout, stderr io.Writer, code *int, ran *bool) []*cobra.Command {
 	return []*cobra.Command{
 		newConfigCmd(stdout, stderr),
@@ -34,6 +32,7 @@ func newCommands(stdin io.Reader, stdout, stderr io.Writer, code *int, ran *bool
 		newUnfollowCmd(stderr, code),
 		newFollowingCmd(stdout, stderr),
 		newSyncCmd(stdin, stdout, stderr, code, ran),
+		newMCPCmd(stderr),
 	}
 }
 
@@ -244,13 +243,9 @@ func newSyncCmd(stdin io.Reader, stdout, stderr io.Writer, code *int, ran *bool)
 			if len(list) == 0 {
 				return usageError{errors.New("the follow list is empty: spolia follow <url>")}
 			}
-			var links []input.Link
-			for _, f := range list {
-				got, err := input.Parse(strings.NewReader(f.Line), "follow list")
-				if err != nil {
-					return err
-				}
-				links = append(links, got...)
+			links, err := followedLinks(list)
+			if err != nil {
+				return err
 			}
 			_ = cmd.Flags().Set("new", "true")
 			*code, err = download(cmd, nil, stdin, stdout, stderr, ran, links)
@@ -262,19 +257,25 @@ func newSyncCmd(stdin io.Reader, stdout, stderr io.Writer, code *int, ran *bool)
 	return sync
 }
 
+func followedLinks(list []state.Followed) ([]input.Link, error) {
+	var links []input.Link
+	for _, f := range list {
+		got, err := input.Parse(strings.NewReader(f.Line), "follow list")
+		if err != nil {
+			return nil, err
+		}
+		links = append(links, got...)
+	}
+	return links, nil
+}
+
 func openFollowState(cmd *cobra.Command) (*state.DB, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, configError{err}
 	}
-	path := cfg.State
-	if v, _ := cmd.Flags().GetString("state"); v != "" {
-		path = v
-	}
-	if path == "" {
-		path = config.DefaultStatePath()
-	}
-	st, err := state.Open(config.ExpandPath(path))
+	own, _ := cmd.Flags().GetString("state")
+	st, err := state.Open(statePath(own, cfg))
 	if err != nil {
 		return nil, configError{err}
 	}
@@ -349,6 +350,30 @@ type check struct {
 
 // runDoctor checks what a run needs, without downloading anything.
 func runDoctor(cmd *cobra.Command, stdout, stderr io.Writer) (bool, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return report(cmd, stdout, stderr, []check{{Name: "config", Detail: err.Error()}})
+	}
+	own, _ := cmd.Flags().GetString("state")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return report(cmd, stdout, stderr, setupChecks(ctx, cfg, setup{
+		state: statePath(own, cfg), openState: state.Open, folder: writable,
+		logins:  func() error { return configureSites(cfg, nil, nil) },
+		noLogin: "not configured; Spolia will ask when a link needs it",
+	}))
+}
+
+// setup is how setupChecks looks at what a look could change.
+type setup struct {
+	state     string
+	openState func(string) (*state.DB, error)
+	folder    func(string) error
+	logins    func() error
+	noLogin   string // about a site without a configured login
+}
+
+func setupChecks(ctx context.Context, cfg *config.Config, how setup) []check {
 	var checks []check
 	add := func(name string, err error, detail string) {
 		c := check{Name: name, OK: err == nil, Detail: detail}
@@ -359,11 +384,6 @@ func runDoctor(cmd *cobra.Command, stdout, stderr io.Writer) (bool, error) {
 	}
 
 	path, _ := config.Path()
-	cfg, err := config.Load()
-	if err != nil {
-		add("config", err, "")
-		return report(cmd, stdout, stderr, checks)
-	}
 	if _, statErr := os.Stat(path); statErr != nil {
 		add("config", nil, path+" (not there; defaults in use)")
 	} else {
@@ -373,21 +393,13 @@ func runDoctor(cmd *cobra.Command, stdout, stderr io.Writer) (bool, error) {
 		add("config notice", nil, n)
 	}
 
-	add("output folder", writable(cfg.DownloadDir), cfg.DownloadDir)
+	add("output folder", how.folder(cfg.DownloadDir), cfg.DownloadDir)
 
-	statePath := cfg.State
-	if v, _ := cmd.Flags().GetString("state"); v != "" {
-		statePath = v
-	}
-	if statePath == "" {
-		statePath = config.DefaultStatePath()
-	}
-	statePath = config.ExpandPath(statePath)
-	if st, err := state.Open(statePath); err != nil {
+	if st, err := how.openState(how.state); err != nil {
 		add("state", err, "")
 	} else {
 		_ = st.Close()
-		add("state", nil, statePath)
+		add("state", nil, how.state)
 	}
 
 	for _, name := range cfg.Cookies {
@@ -404,18 +416,16 @@ func runDoctor(cmd *cobra.Command, stdout, stderr io.Writer) (bool, error) {
 		add("cookies", err, fmt.Sprintf("%s: %d cookies", name, len(c)))
 	}
 
-	if err := configureSites(cfg, nil, nil); err != nil {
+	if err := how.logins(); err != nil {
 		add("logins", err, "")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
 	for _, s := range site.List() {
 		h, ok := s.(interface{ CheckLogin(context.Context) error })
 		if !ok {
 			continue
 		}
 		if _, configured := cfg.Logins[s.Name()]; !configured {
-			add("login "+s.Name(), nil, "not configured; Spolia will ask when a link needs it")
+			add("login "+s.Name(), nil, how.noLogin)
 			continue
 		}
 		add("login "+s.Name(), h.CheckLogin(ctx), "the members area accepted the login")
@@ -440,7 +450,7 @@ func runDoctor(cmd *cobra.Command, stdout, stderr io.Writer) (bool, error) {
 		_, err := cove.NewClient(lc.Cove.URL, opts...).Status(ctx)
 		add("library cove", err, lc.Cove.URL)
 	}
-	return report(cmd, stdout, stderr, checks)
+	return checks
 }
 
 func writable(dir string) error {

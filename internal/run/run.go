@@ -5,6 +5,9 @@ package run
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -165,7 +168,12 @@ func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
 			continue
 		}
 		res.Site = s.Name()
-		found := r.expand(ctx, ex, s, res, expandPace)
+		var found []string
+		if err := guard(func() { found = r.expand(ctx, ex, s, res, expandPace) }); err != nil {
+			res.Status, res.Err = Failed, err
+			r.done(res)
+			continue
+		}
 		opts := childOptions(l.Options)
 		if res.Expansion != nil && res.Expansion.Album != nil && len(res.Expansion.Album.Files) > 0 {
 			child := &LinkResult{Link: input.Link{URL: l.URL, Options: opts, From: l.URL}}
@@ -200,7 +208,10 @@ func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
 					r.done(j.res)
 					continue
 				}
-				r.link(ctx, j.s, j.res, j.album, gate, seen)
+				if err := guard(func() { r.link(ctx, j.s, j.res, j.album, gate, seen) }); err != nil {
+					j.res.Status, j.res.Err = Failed, err
+					r.done(j.res)
+				}
 			}
 		}(queues[name])
 	}
@@ -208,14 +219,30 @@ func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
 	return results
 }
 
+// guard turns a panic in a handler into an error, so that one link's bug does
+// not stop the others.
+func guard(f func()) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("panic: %v\n%s", p, debug.Stack())
+			err = fmt.Errorf("unexpected failure: %v", p)
+		}
+	}()
+	f()
+	return nil
+}
+
 // expand turns an expanding link into the links it holds, and reports the
 // link as done: its own files, if any, are among those links.
 func (r *Runner) expand(ctx context.Context, ex site.Expander, s site.Site, res *LinkResult, pace map[string]*rate.Limiter) []string {
 	start := time.Now()
 	r.started(res)
+	finished := false
 	defer func() {
 		res.Elapsed = time.Since(start)
-		r.done(res)
+		if finished {
+			r.done(res)
+		}
 	}()
 	lim, ok := pace[res.Site]
 	if !ok {
@@ -226,10 +253,12 @@ func (r *Runner) expand(ctx context.Context, ex site.Expander, s site.Site, res 
 	}
 	if ctx.Err() != nil || (lim != nil && lim.Wait(ctx) != nil) {
 		res.Status, res.Err = Skipped, ctx.Err()
+		finished = true
 		return nil
 	}
 	exp, err := ex.Expand(ctx, res.Link.URL, res.Link.Options)
 	if err != nil {
+		finished = true
 		res.Status, res.Err = failure(ctx, err), err
 		return nil
 	}
@@ -249,6 +278,7 @@ func (r *Runner) expand(ctx context.Context, ex site.Expander, s site.Site, res 
 	}
 	res.Status = Done
 	r.resolved(res)
+	finished = true
 	return res.Links
 }
 

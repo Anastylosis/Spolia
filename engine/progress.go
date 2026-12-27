@@ -10,6 +10,12 @@ type ProgressReporter interface {
 	OnAlbumComplete(album site.Album, succeeded, failed int)
 }
 
+// PresentReporter is a ProgressReporter that also wants to know which files
+// were there already. The call comes before the file's OnFileComplete.
+type PresentReporter interface {
+	OnFilePresent(file site.File)
+}
+
 // NoopReporter is a ProgressReporter that discards all events.
 type NoopReporter struct{}
 

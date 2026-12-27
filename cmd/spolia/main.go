@@ -136,8 +136,8 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 	if err := applyFlags(cmd, cfg); err != nil {
 		return exitFailure, usageError{err}
 	}
-	lay := layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator, Studio: cfg.Layout.Studio}
-	if err := lay.Validate(); err != nil {
+	lay, err := configLayout(cfg)
+	if err != nil {
 		return exitFailure, usageError{err}
 	}
 
@@ -199,15 +199,33 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 	}
 	defer func() { _ = st.Close() }()
 
-	maxConns, _ := flags.GetInt("max-connections")
-	if maxConns <= 0 {
-		maxConns = cfg.MaxConnections
+	if n, _ := flags.GetInt("max-connections"); n > 0 {
+		cfg.MaxConnections = n
 	}
+	r := newRunner(cfg, lay)
+	r.DryRun = dryRun
+	r.Filter = filter
+	r.Select = sel
+	r.Events = disp
+	r.State = st
+	r.New = newOnly
+	r.Full = full
+	r.Filters = filterKey(cmd)
+	*ran = true
+	disp.start(len(links))
+	results := r.Run(ctx, links)
+	disp.finish(results)
+
+	return exitCode(results), runError(results)
+}
+
+// newRunner builds a run from the config.
+func newRunner(cfg *config.Config, lay layout.Layout) *run.Runner {
+	maxConns := cfg.MaxConnections
 	if maxConns <= 0 {
 		maxConns = defaultMaxConnections
 	}
-
-	r := &run.Runner{
+	return &run.Runner{
 		Engine: engine.Engine{
 			OutputDir:     cfg.DownloadDir,
 			Concurrency:   cfg.Concurrency,
@@ -219,21 +237,24 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 			Records:       cfg.Records,
 		},
 		MaxConnections: maxConns,
-		DryRun:         dryRun,
-		Filter:         filter,
-		Select:         sel,
-		Events:         disp,
-		State:          st,
-		New:            newOnly,
-		Full:           full,
-		Filters:        filterKey(cmd),
 	}
-	*ran = true
-	disp.start(len(links))
-	results := r.Run(ctx, links)
-	disp.finish(results)
+}
 
-	return exitCode(results), runError(results)
+func configLayout(cfg *config.Config) (layout.Layout, error) {
+	lay := layout.Layout{Host: cfg.Layout.Host, Creator: cfg.Layout.Creator, Studio: cfg.Layout.Studio}
+	return lay, lay.Validate()
+}
+
+// statePath is where the state lives: flag, else the config, else the default.
+func statePath(flag string, cfg *config.Config) string {
+	path := flag
+	if path == "" {
+		path = cfg.State
+	}
+	if path == "" {
+		path = config.DefaultStatePath()
+	}
+	return config.ExpandPath(path)
 }
 
 // openState opens the state the flags ask for; nil with --no-state.
@@ -250,14 +271,8 @@ func openState(cmd *cobra.Command, cfg *config.Config, dryRun bool, stderr io.Wr
 	case noState:
 		return nil, nil
 	}
-	path := cfg.State
-	if v, _ := flags.GetString("state"); v != "" {
-		path = v
-	}
-	if path == "" {
-		path = config.DefaultStatePath()
-	}
-	path = config.ExpandPath(path)
+	own, _ := flags.GetString("state")
+	path := statePath(own, cfg)
 	open := state.Open
 	if dryRun {
 		open = state.OpenReadOnly
@@ -274,34 +289,38 @@ func openState(cmd *cobra.Command, cfg *config.Config, dryRun bool, stderr io.Wr
 }
 
 func selection(cmd *cobra.Command) (run.Select, error) {
+	since, _ := cmd.Flags().GetString("since")
+	until, _ := cmd.Flags().GetString("until")
+	return newSelect("--", since, until, mustStrings(cmd, "type"))
+}
+
+// newSelect reads the choice of files; dash is how errors write an option.
+func newSelect(dash, since, until string, types []string) (run.Select, error) {
 	var sel run.Select
-	flags := cmd.Flags()
-	parse := func(name string) (time.Time, error) {
-		v, _ := flags.GetString(name)
+	parse := func(name, v string) (time.Time, error) {
 		if v == "" {
 			return time.Time{}, nil
 		}
 		t, err := time.Parse("2006-01-02", v)
 		if err != nil {
-			return t, fmt.Errorf("--%s wants a date like 2025-03-05, not %q", name, v)
+			return t, fmt.Errorf("%s%s wants a date like 2025-03-05, not %q", dash, name, v)
 		}
 		return t, nil
 	}
 	var err error
-	if sel.Since, err = parse("since"); err != nil {
+	if sel.Since, err = parse("since", since); err != nil {
 		return sel, err
 	}
-	if sel.Until, err = parse("until"); err != nil {
+	if sel.Until, err = parse("until", until); err != nil {
 		return sel, err
 	}
 	if !sel.Until.IsZero() {
 		sel.Until = sel.Until.AddDate(0, 0, 1)
 	}
-	types, _ := flags.GetStringSlice("type")
 	for _, t := range types {
 		t = strings.ToLower(strings.TrimSpace(t))
 		if t != "video" && t != "image" && t != "other" {
-			return sel, fmt.Errorf("--type takes video, image or other, not %q", t)
+			return sel, fmt.Errorf("%stype takes video, image or other, not %q", dash, t)
 		}
 		if sel.Types == nil {
 			sel.Types = map[string]bool{}
@@ -353,8 +372,12 @@ func applyFlags(cmd *cobra.Command, cfg *config.Config) error {
 // loadCookies reads every cookies file from the config and --cookies.
 func loadCookies(cmd *cobra.Command, fromConfig []string) ([]*http.Cookie, error) {
 	files, _ := cmd.Flags().GetStringArray("cookies")
+	return readCookies(append(fromConfig, files...))
+}
+
+func readCookies(files []string) ([]*http.Cookie, error) {
 	var out []*http.Cookie
-	for _, name := range append(fromConfig, files...) {
+	for _, name := range files {
 		fh, err := os.Open(config.ExpandPath(name))
 		if err != nil {
 			return nil, fmt.Errorf("cookies: %w", err)
