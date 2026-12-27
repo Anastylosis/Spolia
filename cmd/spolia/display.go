@@ -51,6 +51,10 @@ func (d *display) start(total int) {
 func (d *display) LinkStarted(*run.LinkResult) {}
 
 func (d *display) LinkResolved(r *run.LinkResult) {
+	if r.Expansion != nil {
+		d.expanded(r)
+		return
+	}
 	var b strings.Builder
 	_, _ = fmt.Fprintf(&b, "→ %s: %d file%s", label(r), r.Files, plural(r.Files))
 	var notes []string
@@ -92,6 +96,34 @@ func (d *display) LinkResolved(r *run.LinkResult) {
 	d.println(b.String())
 }
 
+// expanded reports a link that turned into other links, which the run adds
+// after it.
+func (d *display) expanded(r *run.LinkResult) {
+	own := 0
+	if r.Expansion.Album != nil {
+		own = len(r.Expansion.Album.Files)
+	}
+	added := len(r.Links)
+	if own > 0 {
+		added++
+	}
+	d.mu.Lock()
+	d.total += added
+	d.mu.Unlock()
+	var b strings.Builder
+	_, _ = fmt.Fprintf(&b, "→ %s: %d link%s", label(r), len(r.Links), plural(len(r.Links)))
+	if own > 0 {
+		_, _ = fmt.Fprintf(&b, " and %d file%s of its own", own, plural(own))
+	}
+	if n := len(r.NotFollowed); n > 0 {
+		_, _ = fmt.Fprintf(&b, " (%d not followed: no handler takes them)", n)
+		for _, u := range r.NotFollowed {
+			_, _ = fmt.Fprintf(&b, "\n    not followed: %s", u)
+		}
+	}
+	d.println(b.String())
+}
+
 func (d *display) LinkDone(r *run.LinkResult) {
 	if d.json != nil {
 		d.json.link(r)
@@ -99,6 +131,11 @@ func (d *display) LinkDone(r *run.LinkResult) {
 	d.mu.Lock()
 	d.finished++
 	d.mu.Unlock()
+
+	if r.Expansion != nil && r.Status == run.Done {
+		d.redraw(true)
+		return
+	}
 
 	if d.dryRun && r.Status == run.Done {
 		d.redraw(true)
@@ -276,6 +313,9 @@ func label(r *run.LinkResult) string {
 	name := r.Link.URL
 	if r.Album != nil && r.Album.Name != "" {
 		name = r.Album.Name
+	}
+	if r.Expansion != nil && r.Expansion.Name != "" {
+		name = r.Expansion.Name
 	}
 	if r.Site == "" {
 		return name

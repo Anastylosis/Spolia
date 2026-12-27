@@ -19,6 +19,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Pixeldrain | `pixeldrain` | `/l/<id>`, `/u/<id>` |
 | Porn Nerd Network (studio, 93 sites) | `pornnerd` | any link on a network site, e.g. `wickedsexymelanie.com/members/new/` |
 | Redgifs | `redgifs` | `/users/<username>`, `/niches/<slug>` |
+| SimpCity | `simpcity` | one post: `/threads/<thread>/page-<n>#post-<id>`, `/threads/<thread>/post-<id>`, `/posts/<id>/`, `/goto/post?id=<id>` |
 | Turbo (and Saint) | `turbo` | `/a/<id>`, `/d/<id>`, `/v/<id>`, `/embed/<id>`; Saint's old links on `saint2.su`, `saint2.cr`, `saint.to` and `turbovid.cr` |
 
 ## Bunkr
@@ -322,6 +323,34 @@ Filename pattern:
 ```text
 YYYYMMDD_username_id.ext
 ```
+
+## SimpCity
+
+Examples:
+
+```text
+https://simpcity.cr/threads/<thread>.<id>/page-9#post-<id>
+https://simpcity.cr/posts/<id>/
+```
+
+Notes:
+
+- **One post at a time.** Copy a post's link (its `#post-…` number, or the
+  share link). A thread link without a post is refused, saying so.
+- **Needs your login.** SimpCity shows posts only to logged-in users. Export
+  your browser's cookies for simpcity.cr to a `cookies.txt` and pass it with
+  `--cookies`, as for Instagram. Spolia sends SimpCity only its own cookies.
+  Export them from the browser whose cookies you use, after the site has let
+  it in, so the forum's DDoS protection cookies come along.
+- The post is not a file host: Spolia reads the links in it (plain links,
+  embedded players, video tags) and hands each one to the handler of its
+  host, so a Bunkr album in the post downloads exactly as the Bunkr link
+  would on its own, into its own folder. Links no handler takes are listed as
+  *not followed* and do not fail the run. Links inside quotes of other posts,
+  links to forum pages and the signature are left out; spoilers are read.
+- The post's own attachments and forum-hosted videos are downloaded under
+  `simpcity/<thread title>/`.
+- `--type`, `--since` and the like apply to every followed link.
 
 ## Turbo
 

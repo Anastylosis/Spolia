@@ -50,6 +50,8 @@ Summary line, always last:
 | `bytes` | Bytes written by this run. |
 | `failures` | Files that failed: `name`, `path` (relative to the output directory), `error`. |
 | `recordFailures` | Files that downloaded but whose source record could not be written: `name`, `path`, `error`. They count as downloaded. |
+| `links` | On an expanded link, such as a forum post: the links it added to the run. Each comes after it as a `link` line of its own. |
+| `notFollowed` | On an expanded link: links it held that no handler takes. They are not failures. |
 | `planned` | With `--dry-run`: every file's `name`, its public page `url` when the site has one, planned `path` and `size`. With `--missing` this is the list of what you lack. |
 | `elapsedSeconds` | Wall time for the link. |
 

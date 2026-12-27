@@ -286,3 +286,86 @@ func TestRunCountsDeadLinks(t *testing.T) {
 		}
 	}
 }
+
+type fakeForum struct {
+	fakeSite
+	posts map[string]*site.Expansion
+	opts  site.Options
+}
+
+func (f *fakeForum) Expands(u string) bool { return strings.Contains(u, "/post/") }
+func (f *fakeForum) Expand(_ context.Context, u string, opts site.Options) (*site.Expansion, error) {
+	f.opts = opts
+	exp, ok := f.posts[u]
+	if !ok {
+		return nil, site.ErrAuthRequired
+	}
+	return exp, nil
+}
+
+func TestRunExpands(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(strings.TrimPrefix(r.URL.Path, "/")))
+	}))
+	defer ts.Close()
+
+	alpha := &fakeSite{name: "alpha", server: ts.URL, albums: map[string][]string{
+		"https://alpha/1": {"a1"},
+		"https://alpha/2": {"a2"},
+	}}
+	forum := &fakeForum{fakeSite: fakeSite{name: "forum", server: ts.URL}, posts: map[string]*site.Expansion{
+		"https://forum/post/1": {
+			Name: "Thread",
+			Links: []string{"https://alpha/1", "https://gamma/x", "https://alpha/2",
+				"https://alpha/1", "https://forum/post/2"},
+			Album: &site.Album{Name: "Thread", Files: []site.File{{ID: "att1", Name: "att1.jpg", Size: 4}}},
+		},
+	}}
+	sites := []site.Site{alpha, forum}
+	r := &Runner{
+		Engine: engine.Engine{OutputDir: t.TempDir(), Retry: engine.RetryPolicy{BaseDelay: time.Millisecond}},
+		Match: func(u string) site.Site {
+			for _, s := range sites {
+				if s.Match(u) {
+					return s
+				}
+			}
+			return nil
+		},
+	}
+	links := []input.Link{
+		{URL: "https://forum/post/1", Options: site.Options{Password: "secret", Types: []string{"video"}}},
+		{URL: "https://forum/post/9"},
+	}
+	res := r.Run(context.Background(), links)
+
+	var got []string
+	for _, x := range res {
+		got = append(got, x.Link.URL+" "+string(x.Status))
+	}
+	want := []string{
+		"https://forum/post/1 done",
+		"https://forum/post/1 done",
+		"https://alpha/1 done",
+		"https://alpha/2 done",
+		"https://forum/post/9 failed",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("results:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if n := strings.Join(res[0].NotFollowed, " "); n != "https://gamma/x https://forum/post/2" {
+		t.Errorf("not followed = %q", n)
+	}
+	if res[1].Downloaded != 1 || res[1].Site != "forum" || res[2].Downloaded != 1 {
+		t.Errorf("own files %d on %q, alpha/1 %d", res[1].Downloaded, res[1].Site, res[2].Downloaded)
+	}
+	if res[2].Link.From != "https://forum/post/1" {
+		t.Errorf("from = %q", res[2].Link.From)
+	}
+	if o := res[2].Link.Options; o.Password != "" || len(o.Types) != 1 {
+		t.Errorf("child options = %+v", o)
+	}
+	if !errors.Is(res[4].Err, site.ErrAuthRequired) {
+		t.Errorf("post/9 err = %v", res[4].Err)
+	}
+}

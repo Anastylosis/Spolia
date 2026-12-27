@@ -97,6 +97,12 @@ Each `File` carries:
 | `Post` | For creator pages: the post's ID, title, page URL, text and date. |
 | `Ref` | Handler-private data for `DownloadRequest`, such as a resolved link. Never shown or written to disk. |
 
+A handler can also implement `site.Expander`, for pages that only point at
+files elsewhere, such as a forum post. Its `Expand` returns the page's links
+and, in `Expansion.Album`, the files the page's own site serves. The run
+expands such links before anything else, then queues each link found to its
+own handler, as if the user had given it; see [A Run](#a-run).
+
 `DownloadRequest` turns a `File` into a final HTTP request. This split lets handlers defer short-lived URL signing until the download starts.
 
 ## Engine
@@ -123,6 +129,13 @@ each handler's links run one after another, paced by its `ResolveDelay`, and
 different handlers run at the same time. Before downloading a link it drops
 files an earlier link of the run already had (same handler and `File.ID`) and,
 with `--missing`, calls the filter that compares videos against the library.
+
+Links whose handler expands them (`site.Expander`) are expanded first, one
+after another and paced like resolves. The expanded link's result comes first,
+listing the links it added (`Links`) and those no handler takes or that would
+need expanding again (`NotFollowed`, never followed and never a failure). Its
+own files, if any, follow as a link with the album already resolved, then each
+link found, with the parent's options except its password.
 
 ## Config Flow
 

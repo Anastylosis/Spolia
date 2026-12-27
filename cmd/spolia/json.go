@@ -56,6 +56,8 @@ type linkJSON struct {
 	Failures      []fileJSON  `json:"failures,omitempty"`
 	NoRecord      []fileJSON  `json:"recordFailures,omitempty"`
 	Planned       []fileJSON  `json:"planned,omitempty"`
+	Links         []string    `json:"links,omitempty"`
+	NotFollowed   []string    `json:"notFollowed,omitempty"`
 	Elapsed       float64     `json:"elapsedSeconds"`
 }
 
@@ -115,6 +117,9 @@ func (j *jsonWriter) link(r *run.LinkResult) {
 			f := r.Album.Files[i]
 			out.Planned = append(out.Planned, fileJSON{Name: f.Name, URL: f.URL, Path: j.rel(p), Size: max(f.Size, 0)})
 		}
+	}
+	if r.Expansion != nil {
+		out.Album, out.Links, out.NotFollowed = r.Expansion.Name, r.Links, r.NotFollowed
 	}
 	if r.StateErr != nil {
 		out.StateError = r.StateErr.Error()

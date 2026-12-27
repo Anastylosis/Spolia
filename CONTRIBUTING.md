@@ -30,7 +30,7 @@ saying so, when there is none. Keep your samples in `smoke.env` in the repo
 root, one `SPOLIA_SAMPLE_<SITE>=<link>` per line; it is git-ignored and
 `make smoke` loads it. Bunkr has a built-in sample. Kemono, Coomer and Pawchive find a
 live creator through their own API. Instagram needs
-`SPOLIA_SAMPLE_INSTAGRAM_COOKIES`, a `cookies.txt` with an Instagram login, and the Porn Nerd Network needs `SPOLIA_SAMPLE_PORNNERD_LOGIN`, its credentials file.
+`SPOLIA_SAMPLE_INSTAGRAM_COOKIES`, a `cookies.txt` with an Instagram login, SimpCity needs `SPOLIA_SAMPLE_SIMPCITY`, a post link, and `SPOLIA_SAMPLE_SIMPCITY_COOKIES`, its login, and the Porn Nerd Network needs `SPOLIA_SAMPLE_PORNNERD_LOGIN`, its credentials file.
 
 Do not make unit tests depend on the network. Use `httptest` and fixtures for normal tests.
 
@@ -47,6 +47,11 @@ There are two kinds, each with a template to copy:
 |---|---|---|
 | File host | Albums, folders and single files (Bunkr, Gofile, Pixeldrain) | `site/template/host` |
 | Creator page | A creator's posts and the files in them (Kemono, Instagram) | `site/template/creator` |
+
+Pages that only point at files elsewhere, such as forum posts, are expanded
+instead: the handler also implements `site.Expander`, returning the page's
+links and, in `Expansion.Album`, any files the page's own site serves. The run
+gives each link to its own handler. `site/simpcity` is the example.
 
 Studios with members' areas are the third kind (`site.KindStudio`), with the
 user's own login. `site/pornnerd` is the example: it takes its login through a

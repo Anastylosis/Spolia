@@ -45,6 +45,12 @@ type LinkResult struct {
 	Excluded   int // left out by Select
 	// StoppedEarly says the listing ended at posts an earlier run listed.
 	StoppedEarly bool
+	// Expansion is set on a link that was expanded (site.Expander): Links
+	// are the links it added to the run, NotFollowed the ones it found that
+	// no handler takes, or that would need expanding again.
+	Expansion   *site.Expansion
+	Links       []string
+	NotFollowed []string
 	// NotFoundRuns counts runs in a row, this one included, in which the
 	// link was not found, since NotFoundSince. Zero when it was found.
 	NotFoundRuns  int
@@ -118,39 +124,59 @@ type Runner struct {
 	Filters string
 }
 
-// Run processes links and returns one result per link, in input order.
+// Run processes links and returns one result per link, in input order. A
+// link that expands (site.Expander) is followed by the results of the links
+// it found.
 func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
-	match := r.Match
-	if match == nil {
-		match = site.Match
-	}
 	var gate *semaphore.Weighted
 	if r.MaxConnections > 0 {
 		gate = semaphore.NewWeighted(int64(r.MaxConnections))
 	}
 
-	results := make([]*LinkResult, len(links))
+	var results []*LinkResult
 	type job struct {
-		s   site.Site
-		res *LinkResult
+		s     site.Site
+		res   *LinkResult
+		album *site.Album // already resolved, from an expansion
 	}
 	var order []string
 	queues := map[string][]job{}
-	for i, l := range links {
+	queue := func(s site.Site, res *LinkResult, album *site.Album) {
+		res.Site = s.Name()
+		if _, ok := queues[res.Site]; !ok {
+			order = append(order, res.Site)
+		}
+		queues[res.Site] = append(queues[res.Site], job{s, res, album})
+	}
+	expandPace := map[string]*rate.Limiter{}
+	for _, l := range links {
 		res := &LinkResult{Link: l}
-		results[i] = res
-		s := match(l.URL)
+		results = append(results, res)
+		s := r.match(l.URL)
 		if s == nil {
 			res.Status, res.Err = Failed, ErrUnsupported
 			r.started(res)
 			r.done(res)
 			continue
 		}
-		res.Site = s.Name()
-		if _, ok := queues[res.Site]; !ok {
-			order = append(order, res.Site)
+		ex, ok := s.(site.Expander)
+		if !ok || !ex.Expands(l.URL) {
+			queue(s, res, nil)
+			continue
 		}
-		queues[res.Site] = append(queues[res.Site], job{s, res})
+		res.Site = s.Name()
+		found := r.expand(ctx, ex, s, res, expandPace)
+		opts := childOptions(l.Options)
+		if res.Expansion != nil && res.Expansion.Album != nil && len(res.Expansion.Album.Files) > 0 {
+			child := &LinkResult{Link: input.Link{URL: l.URL, Options: opts, From: l.URL}}
+			results = append(results, child)
+			queue(s, child, res.Expansion.Album)
+		}
+		for _, u := range found {
+			child := &LinkResult{Link: input.Link{URL: u, Options: opts, From: l.URL}}
+			results = append(results, child)
+			queue(r.match(u), child, nil)
+		}
 	}
 
 	seen := &seenFiles{m: map[string]bool{}}
@@ -174,7 +200,7 @@ func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
 					r.done(j.res)
 					continue
 				}
-				r.link(ctx, j.s, j.res, gate, seen)
+				r.link(ctx, j.s, j.res, j.album, gate, seen)
 			}
 		}(queues[name])
 	}
@@ -182,7 +208,66 @@ func (r *Runner) Run(ctx context.Context, links []input.Link) []*LinkResult {
 	return results
 }
 
-func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *semaphore.Weighted, seen *seenFiles) {
+// expand turns an expanding link into the links it holds, and reports the
+// link as done: its own files, if any, are among those links.
+func (r *Runner) expand(ctx context.Context, ex site.Expander, s site.Site, res *LinkResult, pace map[string]*rate.Limiter) []string {
+	start := time.Now()
+	r.started(res)
+	defer func() {
+		res.Elapsed = time.Since(start)
+		r.done(res)
+	}()
+	lim, ok := pace[res.Site]
+	if !ok {
+		if d := s.Limits().ResolveDelay; d > 0 {
+			lim = rate.NewLimiter(rate.Every(d), 1)
+		}
+		pace[res.Site] = lim
+	}
+	if ctx.Err() != nil || (lim != nil && lim.Wait(ctx) != nil) {
+		res.Status, res.Err = Skipped, ctx.Err()
+		return nil
+	}
+	exp, err := ex.Expand(ctx, res.Link.URL, res.Link.Options)
+	if err != nil {
+		res.Status, res.Err = failure(ctx, err), err
+		return nil
+	}
+	res.Expansion = exp
+	seen := map[string]bool{}
+	for _, u := range exp.Links {
+		if seen[u] {
+			continue
+		}
+		seen[u] = true
+		m := r.match(u)
+		if e, ok := m.(site.Expander); m == nil || ok && e.Expands(u) {
+			res.NotFollowed = append(res.NotFollowed, u)
+			continue
+		}
+		res.Links = append(res.Links, u)
+	}
+	res.Status = Done
+	r.resolved(res)
+	return res.Links
+}
+
+func (r *Runner) match(u string) site.Site {
+	if r.Match != nil {
+		return r.Match(u)
+	}
+	return site.Match(u)
+}
+
+// childOptions passes a link's choices on to the links found in it, except
+// what belongs to the link itself.
+func childOptions(o site.Options) site.Options {
+	o.Password = ""
+	o.Seen = nil
+	return o
+}
+
+func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, album *site.Album, gate *semaphore.Weighted, seen *seenFiles) {
 	start := time.Now()
 	r.started(res)
 	done := func() {
@@ -197,7 +282,10 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, gate *s
 		link := res.Link.URL
 		opts.Seen = func(postID string) bool { return r.State.PostSeen(siteName, link, postID) }
 	}
-	album, err := s.Resolve(ctx, res.Link.URL, opts)
+	var err error
+	if album == nil {
+		album, err = s.Resolve(ctx, res.Link.URL, opts)
+	}
 	if err != nil {
 		res.Status, res.Err = failure(ctx, err), err
 		done()

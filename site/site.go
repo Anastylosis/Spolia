@@ -130,3 +130,23 @@ func AllSeen(seen func(postID string) bool, ids []string) bool {
 	}
 	return true
 }
+
+// Expander is a handler for pages that only point at files on other sites,
+// such as a forum post. The run expands such a link before resolving
+// anything, and resolves each link it finds with that link's own handler.
+type Expander interface {
+	// Expands reports whether url is a page to expand; the handler's other
+	// URLs are resolved as usual.
+	Expands(url string) bool
+	Expand(ctx context.Context, url string, opts Options) (*Expansion, error)
+}
+
+// Expansion is what an expanded page holds: links to other pages, in page
+// order, and the files the page's own site serves, if any.
+type Expansion struct {
+	Name  string
+	Links []string
+	// Album holds the page's own files; the run downloads it as a link of
+	// its own, without resolving it again.
+	Album *Album
+}
