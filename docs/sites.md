@@ -19,7 +19,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Pixeldrain | `pixeldrain` | `/l/<id>`, `/u/<id>` |
 | Porn Nerd Network (studio, 93 sites) | `pornnerd` | any link on a network site, e.g. `wickedsexymelanie.com/members/new/` |
 | Redgifs | `redgifs` | `/users/<username>`, `/niches/<slug>` |
-| Turbo | `turbo` | `/a/<id>`, `/d/<id>`, `/v/<id>`, `/embed/<id>` |
+| Turbo (and Saint) | `turbo` | `/a/<id>`, `/d/<id>`, `/v/<id>`, `/embed/<id>`; Saint's old links on `saint2.su`, `saint2.cr`, `saint.to` and `turbovid.cr` |
 
 ## Bunkr
 
@@ -336,6 +336,12 @@ Notes:
 
 - Resolves public albums and single files.
 - Uses Turbo signing APIs for final CDN URLs.
+- Saint became Turbo and kept its file IDs, so old Saint links still work:
+  `/embed/<id>`, `/a/<id>` and `/d/<id>` (plain or base64 of `<id>.mp4`) on
+  `saint2.su`, `saint2.cr`, `saint.to` and `turbovid.cr`, and direct links
+  such as `https://<cdn>.saint2.su/videos/<id>.mp4`. Their files are fetched
+  from Turbo and saved under `turbo/`; the old Saint domains themselves no
+  longer answer.
 
 ## Common Failure Modes
 

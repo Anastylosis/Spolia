@@ -2,15 +2,18 @@ package turbo
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/PuerkitoBio/goquery"
 
@@ -304,18 +307,31 @@ func (t *Turbo) baseURL() string {
 	return defaultBaseURL
 }
 
+// Saint became Turbo and kept its IDs, so its old links resolve here.
+var saintHosts = []string{"saint2.su", "saint2.cr", "saint.to", "turbovid.cr"}
+
 func parseTurboURL(rawURL string) (string, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return "", "", fmt.Errorf("invalid URL")
 	}
 
-	host := strings.ToLower(u.Hostname())
-	if host != "turbo.cr" && host != "www.turbo.cr" {
+	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+	saint := false
+	switch {
+	case host == "turbo.cr":
+	case isSaintHost(host):
+		saint = true
+	default:
 		return "", "", fmt.Errorf("unsupported host")
 	}
 
 	parts := strings.Split(strings.Trim(u.EscapedPath(), "/"), "/")
+	if saint {
+		if id := saintFileID(u, parts); id != "" {
+			return "d", id, nil
+		}
+	}
 	if len(parts) != 2 {
 		return "", "", fmt.Errorf("invalid path")
 	}
@@ -323,8 +339,69 @@ func parseTurboURL(rawURL string) (string, string, error) {
 	if kind != "a" && kind != "d" && kind != "v" && kind != "embed" {
 		return "", "", fmt.Errorf("unsupported path")
 	}
+	if saint && kind == "d" {
+		id = saintDecodeID(id)
+	}
 	if !idPattern.MatchString(id) {
 		return "", "", fmt.Errorf("invalid ID")
 	}
 	return kind, id, nil
+}
+
+// isSaintHost takes a Saint domain or one of its CDN subdomains.
+func isSaintHost(host string) bool {
+	for _, h := range saintHosts {
+		if host == h || strings.HasSuffix(host, "."+h) {
+			return true
+		}
+	}
+	return false
+}
+
+// saintFileID reads Saint's direct links, /data/<id>.mp4 or /videos/<id>.mp4,
+// and its download page, /download.php?file=<base64 of the file name>.
+func saintFileID(u *url.URL, parts []string) string {
+	if len(parts) == 2 && (parts[0] == "data" || parts[0] == "videos") {
+		return fileStem(parts[1])
+	}
+	if file := u.Query().Get("file"); file != "" {
+		if name, ok := decodeBase64(file); ok {
+			return fileStem(name)
+		}
+	}
+	return ""
+}
+
+// saintDecodeID turns Saint's /d/<base64 of "<id>.mp4"> into the ID; a plain
+// ID is returned as it is.
+func saintDecodeID(id string) string {
+	name, ok := decodeBase64(id)
+	if !ok {
+		return id
+	}
+	if stem := fileStem(name); stem != "" && stem != name {
+		return stem
+	}
+	return id
+}
+
+func fileStem(name string) string {
+	name = path.Base(name)
+	stem := strings.TrimSuffix(name, path.Ext(name))
+	if !idPattern.MatchString(stem) {
+		return ""
+	}
+	return stem
+}
+
+func decodeBase64(s string) (string, bool) {
+	if u, err := url.PathUnescape(s); err == nil {
+		s = u
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.RawURLEncoding} {
+		if b, err := enc.DecodeString(s); err == nil && utf8.Valid(b) {
+			return string(b), true
+		}
+	}
+	return "", false
 }

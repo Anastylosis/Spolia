@@ -27,7 +27,7 @@ Spolia resolves supported album, folder, creator, and post URLs into downloadabl
 | Pixeldrain | `https://pixeldrain.com/l/<id>`, `https://pixeldrain.com/u/<id>` | Public lists and single files. |
 | Porn Nerd Network (93 studio sites) | `https://www.wickedsexymelanie.com/members/new/` and the other network sites | Studio: your membership's scenes and photo sets, with your login (`logins.pornnerd`). |
 | Redgifs | `https://www.redgifs.com/users/<username>`, `https://www.redgifs.com/niches/<slug>` | Public user and niche feeds via Redgifs API. Writes `post-links.txt`; filenames use `YYYYMMDD_username_id.ext`. |
-| Turbo | `https://turbo.cr/a/<id>`, `https://turbo.cr/d/<id>` | Public albums and single files with signed CDN links. |
+| Turbo (and Saint) | `https://turbo.cr/a/<id>`, `https://turbo.cr/d/<id>`, `https://saint2.su/embed/<id>` | Public albums and single files with signed CDN links. Takes old Saint links (`saint2.su`, `saint2.cr`, `saint.to`, `turbovid.cr`). |
 
 See [docs/sites.md](docs/sites.md) for per-site behavior, limits, and authentication notes.
 

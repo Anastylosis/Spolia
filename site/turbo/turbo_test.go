@@ -27,11 +27,43 @@ func TestMatch(t *testing.T) {
 		{"https://turbo.cr/x/abc", false},
 		{"https://other.test/a/abc", false},
 		{"not a url", false},
+		{"https://saint2.su/embed/aB3dE5fG7hJ", true},
+		{"https://saint2.cr/a/abc123", true},
+		{"https://turbovid.cr/embed/Zx9-Yw8Vu7T", true},
+		{"https://simp6.saint2.su/videos/aB3dE5fG7hJ.mp4", true},
+		{"https://saint2.su/x/abc", false},
+		{"https://notsaint2.su/embed/abc", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.url, func(t *testing.T) {
 			if got := tr.Match(tt.url); got != tt.want {
 				t.Errorf("Match(%q) = %v, want %v", tt.url, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseSaintURL(t *testing.T) {
+	tests := []struct {
+		url, kind, id string
+	}{
+		{"https://saint2.su/embed/aB3dE5fG7hJ", "embed", "aB3dE5fG7hJ"},
+		{"https://www.saint2.su/a/abc123", "a", "abc123"},
+		{"https://saint.to/d/YUIzZEU1Zkc3aEoubXA0", "d", "aB3dE5fG7hJ"},
+		{"https://saint2.cr/d/aB3dE5fG7hJ", "d", "aB3dE5fG7hJ"},
+		{"https://simp6.saint2.su/videos/aB3dE5fG7hJ.mp4", "d", "aB3dE5fG7hJ"},
+		{"https://saint2.su/data/Zx9-Yw8Vu7T.mp4", "d", "Zx9-Yw8Vu7T"},
+		{"https://saint2.su/download.php?file=YUIzZEU1Zkc3aEoubXA0", "d", "aB3dE5fG7hJ"},
+		{"https://turbovid.cr/embed/Zx9-Yw8Vu7T", "embed", "Zx9-Yw8Vu7T"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.url, func(t *testing.T) {
+			kind, id, err := parseTurboURL(tt.url)
+			if err != nil {
+				t.Fatalf("parseTurboURL: %v", err)
+			}
+			if kind != tt.kind || id != tt.id {
+				t.Errorf("got %s/%s, want %s/%s", kind, id, tt.kind, tt.id)
 			}
 		})
 	}
