@@ -231,6 +231,25 @@ func (l *mcpLab) wantCode(t *testing.T, code, tool string, in args) {
 	}
 }
 
+// until looks at the latest job until it is as wanted.
+func (l *mcpLab) until(t *testing.T, what string, ok func(mcpJob) bool) mcpJob {
+	t.Helper()
+	for start := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		j := mcpInto[mcpJob](t, l, toolStatus, args{})
+		if ok(j) {
+			return j
+		}
+		if time.Since(start) > 20*time.Second {
+			t.Fatalf("never %s: %+v", what, j)
+		}
+	}
+}
+
+// halfDone is a job whose "hold" file has its first half.
+func halfDone(j mcpJob) bool {
+	return len(j.Now) == 1 && strings.Contains(j.Now[0], "held.mp4 (50% of")
+}
+
 func links(names ...string) args {
 	var out []string
 	for _, n := range names {
@@ -339,7 +358,7 @@ func TestMCPLooksChangeNothing(t *testing.T) {
 func TestMCPDownload(t *testing.T) {
 	lab := newMCPLab(t, nil)
 	j := mcpInto[mcpJob](t, lab, toolDownload, links("ok"))
-	if j.State != "finished" || j.Downloaded != 2 || j.Bytes != 11 || j.FilesDone != 2 || len(j.Results) != 1 || j.Results[0].Status != "done" || j.Folder != "~/dl" {
+	if j.State != "finished" || j.Downloaded != 2 || j.Bytes != 11 || j.FilesDone != 2 || len(j.Results) != 1 || j.Results[0].Status != "done" || j.Folder != filepath.Join("~", "dl") {
 		t.Fatalf("download %+v", j)
 	}
 	if b, err := os.ReadFile(filepath.Join(lab.dir, "fakehost", "ok", "one.mp4")); err != nil || string(b) != "first" {
@@ -432,9 +451,10 @@ func TestMCPSync(t *testing.T) {
 func TestMCPLongJob(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) { c.wait = 300 * time.Millisecond })
 	j := mcpInto[mcpJob](t, lab, toolDownload, links("hold"))
-	if j.State != "running" || len(j.Now) != 1 || !strings.Contains(j.Now[0], "held.mp4 (50% of") {
+	if j.State != "running" {
 		t.Fatalf("running %+v", j)
 	}
+	lab.until(t, "half done", halfDone)
 	lab.wantCode(t, "busy", toolDownload, links("ok"))
 	lab.wantCode(t, "busy", toolPreview, links("ok"))
 	close(mcpSite.holding)
@@ -449,6 +469,7 @@ func TestMCPLongJob(t *testing.T) {
 func TestMCPStopLeavesAResumableFile(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) { c.wait = 300 * time.Millisecond })
 	mcpInto[mcpJob](t, lab, toolDownload, links("hold", "ok"))
+	lab.until(t, "half done", halfDone)
 	j := mcpInto[mcpJob](t, lab, toolStop, args{"job": "1"})
 	if j.State != "stopped" || len(j.Results) != 2 || j.Results[1].Status != "skipped" {
 		t.Errorf("%+v", j)
@@ -465,13 +486,7 @@ func TestMCPCancelledCallStopsItsJob(t *testing.T) {
 	if _, err := lab.s.CallTool(ctx, &mcp.CallToolParams{Name: toolPreview, Arguments: links("wait")}); err == nil {
 		t.Fatal("it answered")
 	}
-	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
-		if j := mcpInto[mcpJob](t, lab, toolStatus, args{}); j.State == "stopped" {
-			break
-		} else if time.Since(start) > 10*time.Second {
-			t.Fatalf("still %+v", j)
-		}
-	}
+	lab.until(t, "stopped", func(j mcpJob) bool { return j.State == "stopped" })
 	if j := mcpInto[mcpJob](t, lab, toolDownload, links("ok")); j.Downloaded != 2 {
 		t.Errorf("after it: %+v", j)
 	}
@@ -836,7 +851,8 @@ func TestMCPCountsWhileRunning(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "other.mp4"), []byte("the person's own"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	j := mcpInto[mcpJob](t, lab, toolDownload, links("mixed"))
+	mcpInto[mcpJob](t, lab, toolDownload, links("mixed"))
+	j := lab.until(t, "at the held file", func(j mcpJob) bool { return j.FilesDone == 3 && len(j.Now) == 1 })
 	if j.State != "running" || j.Present != 1 || j.Failed != 2 || j.Downloaded != 0 || len(j.Now) != 1 || j.FilesDone != 3 {
 		t.Errorf("%+v", j)
 	}
