@@ -1,0 +1,21 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "run_spolia",
+      "description": "Run the spolia command-line tool and return its stdout, stderr and exit code. Pass the arguments after 'spolia' as a list, e.g. [\"--dry-run\", \"--format\", \"json\", \"https://gofile.io/d/abc\"]. Add --format json to downloads, sync, following and doctor. Preview a new link with --dry-run first. Never pass --force, --no-resume, --cookies or --password unless the user has just agreed to it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Arguments after 'spolia', one per element. To download, give flags and links. Otherwise the first is the command: sync, follow, following, unfollow, doctor, config."
+          }
+        },
+        "required": ["args"],
+        "additionalProperties": false
+      }
+    }
+  }
+]

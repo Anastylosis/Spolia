@@ -307,6 +307,7 @@ See [docs/configuration.md](docs/configuration.md) for every config key and cred
 | [docs/usage.md](docs/usage.md) | CLI flags, examples, output behavior, and troubleshooting |
 | [docs/json-output.md](docs/json-output.md) | `--format json` lines for scripts |
 | [docs/mcp.md](docs/mcp.md) | `spolia mcp` for AI apps: tools, setup, what the AI sees |
+| [llm/](llm/README.md) | A skill so Claude, Codex, Grok or a local model can run Spolia for you |
 | [docs/configuration.md](docs/configuration.md) | Config file reference, environment variables, credential precedence |
 | [docs/sites.md](docs/sites.md) | Supported sites, URL patterns, site-specific notes |
 | [docs/state.md](docs/state.md) | What Spolia remembers between runs, and how `--new` uses it |

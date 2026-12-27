@@ -3,6 +3,7 @@
 `spolia mcp` lets an AI app such as Claude Desktop use Spolia for you: "what is in
 this album?", "download it", "anything new from the creators I follow?". It is a
 [Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
+Agents with a shell can use the skill in [llm/](../llm/README.md).
 
 ## What it can and cannot do
 
