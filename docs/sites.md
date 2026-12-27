@@ -170,7 +170,7 @@ Notes:
 Example:
 
 ```text
-https://www.instagram.com/salmahayek/
+https://www.instagram.com/<username>/
 https://www.instagram.com/reel/<shortcode>/
 ```
 
@@ -304,8 +304,8 @@ Notes:
 Examples:
 
 ```text
-https://www.redgifs.com/users/sweetiefox
-https://www.redgifs.com/niches/just-boobs
+https://www.redgifs.com/users/<username>
+https://www.redgifs.com/niches/<slug>
 ```
 
 Notes:

@@ -18,12 +18,12 @@ including photos, post videos, carousels, and reels that appear in that feed.
 Create a plain text file with one URL per line:
 
 ```text
-https://www.instagram.com/salmahayek/
+https://www.instagram.com/<username>/
 https://www.instagram.com/reel/<shortcode>/
 https://pixeldrain.com/l/<id>
 ```
 
-Avoid comments or blank lines if you use the simple scripts below.
+Blank lines and lines starting with `#` are skipped.
 
 ## Linux systemd User Timer
 
