@@ -41,7 +41,7 @@ Technical reference for running `spolia`.
 | `--no-state` | bool | false | Neither read nor write the state for this run. |
 | `--dry-run` | bool | false | Resolve every link and print each file's planned path and size, without downloading. |
 | `--format` | string | `text` | `json` writes one JSON line per link and a summary to stdout. See [json-output.md](json-output.md). |
-| `--quality` | string | best | For studio sites: `best`, `smallest`, or the largest rendition at most this tall (`720`). |
+| `--quality` | string | best | For studio sites: `best`, `smallest`, or the largest rendition at most this tall (`720`). Anything else is an error. |
 | `--thumbnails` | bool | false | Download previews instead of originals from creator sites that have them: Kemono/Coomer/Pawchive thumbnails and Redgifs posters. Preview files get their own names (` (thumbnail)` before the extension), so they never stand in for the originals. `--kemono-thumbnails` still works as an alias. |
 | `--debug`, `-d` | count | 0 | Enable debug logs on stderr. Stackable. |
 | `--help`, `-h` | bool | false | Show command help. |
@@ -190,6 +190,15 @@ has timers. The follow list lives in the [state](state.md), so `--state`
 picks which one. `following` also shows links that keep coming back not found,
 so they are easy to unfollow.
 
+An [AI app](mcp.md#changing-the-follow-list) can change the list too, if you allow it. What it took off is
+kept, with its password, until you decide:
+
+```bash
+spolia following --unfollowed                 # what can be taken back
+spolia follow --take-back 'https://kemono.cr/patreon/user/<id>'
+spolia unfollow 'https://kemono.cr/patreon/user/<id>'     # forget it for good
+```
+
 ## Checking the Setup
 
 ```bash
@@ -198,10 +207,10 @@ spolia config init     # write a commented starter config there (--force to repl
 spolia doctor          # check everything a run needs
 ```
 
-`doctor` checks that the config parses, the output folder is writable, the
+`doctor` checks that the config and its layout patterns parse, the output folder is writable, the
 state opens, every `cookies:` file reads and still holds valid cookies, each
-configured login is accepted by its site (one request), and a configured Stash
-or Cove answers. It changes nothing and exits 1 when a check fails;
+configured login is accepted by its site (one request), a configured Stash
+or Cove answers, a library folder exists, and `mcp.allow` names only known groups. It changes nothing and exits 1 when a check fails;
 `--format json` lists the checks for scripts.
 
 ## Examples

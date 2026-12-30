@@ -368,3 +368,15 @@ func TestLoad_BrokenConfigIsAnError(t *testing.T) {
 		t.Error("a config that does not parse must be an error, not silently ignored")
 	}
 }
+
+func TestLoad_UnreadableConfigIsNoticed(t *testing.T) {
+	env := newTestEnv(t)
+	// A folder where the file should be cannot be read on any system.
+	if err := os.MkdirAll(filepath.Join(env.appConfigDir, "spolia", "config.yaml"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil || len(cfg.Notices) != 1 {
+		t.Errorf("%v, notices %v", err, cfg.Notices)
+	}
+}

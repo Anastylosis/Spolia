@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,9 +29,55 @@ type Config struct {
 	Cookies        []string         `yaml:"cookies"`
 	Logins         map[string]Login `yaml:"logins"`
 	Sites          SitesConfig      `yaml:"sites"`
+	MCP            MCPConfig        `yaml:"mcp"`
 
 	// Notices are deprecation warnings for the CLI to print.
 	Notices []string `yaml:"-"`
+}
+
+// MCPConfig is what an AI app may do beyond looking and downloading.
+type MCPConfig struct {
+	Allow Names `yaml:"allow"`
+}
+
+// MCPAllowFollow lets it change the follow list.
+const MCPAllowFollow = "follow"
+
+// MCPAllowGroups is every value mcp.allow takes.
+var MCPAllowGroups = []string{MCPAllowFollow}
+
+func (m MCPConfig) Allows(group string) bool { return slices.Contains(m.Allow, group) }
+
+// Check refuses a name that is no group, so that a typo is noticed.
+func (m MCPConfig) Check() error {
+	for _, g := range m.Allow {
+		if !slices.Contains(MCPAllowGroups, g) {
+			return fmt.Errorf("mcp.allow: unknown group %q (valid: %s)", g, strings.Join(MCPAllowGroups, ", "))
+		}
+	}
+	return nil
+}
+
+// Names is a list in the config that may be written as one word.
+type Names []string
+
+func (n *Names) UnmarshalYAML(v *yaml.Node) error {
+	if v.Kind == yaml.ScalarNode {
+		var one string
+		if err := v.Decode(&one); err != nil {
+			return err
+		}
+		if *n = nil; one != "" {
+			*n = Names{one}
+		}
+		return nil
+	}
+	var list []string
+	if err := v.Decode(&list); err != nil {
+		return err
+	}
+	*n = list
+	return nil
 }
 
 // LibraryConfig says where --missing looks. Secrets are named by environment
@@ -148,6 +195,9 @@ func readFile(cfg *Config) error {
 		}
 	}
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			cfg.Notices = append(cfg.Notices, fmt.Sprintf("the config cannot be read, so defaults are used: %v", err))
+		}
 		return nil
 	}
 	if err := yaml.Unmarshal(data, cfg); err != nil {

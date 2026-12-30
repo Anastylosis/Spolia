@@ -91,7 +91,8 @@ checks; `ok` is false, and the exit code 1, when any failed:
 {"formatVersion":1,"command":"doctor","type":"result","ok":true,"result":[{"name":"config","ok":true,"detail":"/home/me/.config/spolia/config.yaml"},{"name":"login pornnerd","ok":true,"detail":"the members area accepted the login"}],"error":null}
 ```
 
-`spolia following --format json` lists the follow list:
+`spolia following --format json` lists the follow list. With `--unfollowed` it lists what an AI app took off
+it, each with the time in `unfollowed`:
 
 ```json
 {"formatVersion":1,"command":"following","type":"result","ok":true,"result":[{"url":"https://kemono.cr/patreon/user/1","added":"2026-12-18T10:00:00Z","lastDone":"2026-12-18T11:00:00Z"}],"error":null}

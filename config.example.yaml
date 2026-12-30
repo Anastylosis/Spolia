@@ -63,6 +63,12 @@ records: true
 #     # or: password_env: PORNNERD_PASSWORD
 #     # or: credentials_file: ~/.config/wsm/credentials
 
+# What an AI app connected to "spolia mcp" may do beyond looking and
+# downloading. The only group is follow: change the list of followed links,
+# after a preview. See docs/mcp.md.
+# mcp:
+#   allow: [follow]
+
 # Site-specific settings and optional credentials.
 sites:
   gofile:

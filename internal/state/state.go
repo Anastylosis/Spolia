@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS follows (
 	line  TEXT NOT NULL,
 	added TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS unfollowed (
+	url     TEXT NOT NULL PRIMARY KEY,
+	line    TEXT NOT NULL,
+	added   TEXT NOT NULL,
+	removed TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS dead (
 	site  TEXT NOT NULL,
 	url   TEXT NOT NULL,
@@ -80,6 +86,11 @@ var uriEscaper = strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
 func Open(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
+	}
+	// The follow list can hold album passwords, so a new file is the person's
+	// alone; sqlite gives its other files the same permissions.
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL, 0o600); err == nil {
+		_ = f.Close()
 	}
 	db, err := sql.Open("sqlite", "file:"+uriEscaper.Replace(path)+"?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)")
 	if err != nil {
@@ -264,27 +275,130 @@ type Followed struct {
 	NotFoundRuns int
 }
 
+var errNoList = errors.New("the follow list needs the state")
+
 // Follow adds a link, or replaces its options.
 func (d *DB) Follow(url, line string) error {
-	if d == nil || d.db == nil || d.readOnly {
-		return errors.New("the follow list needs the state")
-	}
-	_, err := d.db.Exec(`INSERT INTO follows (url, line, added) VALUES (?, ?, ?)
-		ON CONFLICT (url) DO UPDATE SET line = excluded.line`, url, line, now())
-	return err
+	return d.change(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM unfollowed WHERE url = ?`, url); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`INSERT INTO follows (url, line, added) VALUES (?, ?, ?)
+			ON CONFLICT (url) DO UPDATE SET line = excluded.line`, url, line, now())
+		return err
+	})
 }
 
-// Unfollow removes a link and reports whether it was followed.
+// Unfollow removes a link and reports whether it was followed. Nothing is kept
+// of it, nor of an earlier SetAside.
 func (d *DB) Unfollow(url string) (bool, error) {
+	found := false
+	err := d.change(func(tx *sql.Tx) error {
+		for _, q := range []string{`DELETE FROM follows WHERE url = ?`, `DELETE FROM unfollowed WHERE url = ?`} {
+			r, err := tx.Exec(q, url)
+			if err != nil {
+				return err
+			}
+			n, _ := r.RowsAffected()
+			found = found || n > 0
+		}
+		return nil
+	})
+	return found && err == nil, err
+}
+
+// ErrChanged means that the list is no longer as the caller saw it. Nothing
+// was done.
+var ErrChanged = errors.New("the follow list has changed")
+
+// Aside is a link that was taken off the list and can be put back.
+type Aside struct {
+	Followed
+	Removed time.Time
+}
+
+// FollowNew adds a link that is neither followed nor set aside.
+func (d *DB) FollowNew(url string) error {
+	return d.change(func(tx *sql.Tx) error {
+		return one(tx.Exec(`INSERT INTO follows (url, line, added) SELECT ?1, ?1, ?2
+			WHERE NOT EXISTS (SELECT 1 FROM follows WHERE url = ?1) AND NOT EXISTS (SELECT 1 FROM unfollowed WHERE url = ?1)`, url, now()))
+	})
+}
+
+// SetAside unfollows a link that is still as the caller saw it, and keeps it
+// for PutBack.
+func (d *DB) SetAside(f Followed) error {
+	return d.change(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO unfollowed (url, line, added, removed)
+			SELECT url, line, added, ? FROM follows WHERE url = ?`, now(), f.URL); err != nil {
+			return err
+		}
+		return one(tx.Exec(`DELETE FROM follows WHERE url = ? AND line = ? AND added = ?`, f.URL, f.Line, stamp(f.Added)))
+	})
+}
+
+// PutBack follows a link again as it was before SetAside.
+func (d *DB) PutBack(a Aside) error {
+	return d.change(func(tx *sql.Tx) error {
+		if err := one(tx.Exec(`INSERT INTO follows (url, line, added) SELECT url, line, added FROM unfollowed
+			WHERE url = ? AND line = ? AND added = ? AND url NOT IN (SELECT url FROM follows)`, a.URL, a.Line, stamp(a.Added))); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM unfollowed WHERE url = ?`, a.URL)
+		return err
+	})
+}
+
+// change makes all of f's changes or none.
+func (d *DB) change(f func(*sql.Tx) error) error {
 	if d == nil || d.db == nil || d.readOnly {
-		return false, errors.New("the follow list needs the state")
+		return errNoList
 	}
-	r, err := d.db.Exec(`DELETE FROM follows WHERE url = ?`, url)
+	tx, err := d.db.Begin()
 	if err != nil {
-		return false, err
+		return err
 	}
-	n, _ := r.RowsAffected()
-	return n > 0, nil
+	defer func() { _ = tx.Rollback() }()
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// one is ErrChanged unless a statement changed a row.
+func one(r sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n != 1 {
+		return errors.Join(err, ErrChanged)
+	}
+	return nil
+}
+
+// SetAsides lists what PutBack can bring back, the latest first.
+func (d *DB) SetAsides() ([]Aside, error) {
+	// A state that only an older Spolia wrote to has no such table yet.
+	if d == nil || d.db == nil || !d.exists(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'unfollowed'`) {
+		return nil, nil
+	}
+	rows, err := d.db.Query(`SELECT url, line, added, removed FROM unfollowed ORDER BY removed DESC, url`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Aside
+	for rows.Next() {
+		var a Aside
+		var added, removed string
+		if err := rows.Scan(&a.URL, &a.Line, &added, &removed); err != nil {
+			return nil, err
+		}
+		a.Added, _ = time.Parse(time.RFC3339, added)
+		a.Removed, _ = time.Parse(time.RFC3339, removed)
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // Follows lists the follow list in the order links were added.
@@ -316,4 +430,6 @@ func (d *DB) Follows() ([]Followed, error) {
 	return out, rows.Err()
 }
 
-func now() string { return time.Now().UTC().Format(time.RFC3339) }
+func now() string { return stamp(time.Now()) }
+
+func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }

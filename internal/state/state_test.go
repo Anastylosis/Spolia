@@ -1,8 +1,10 @@
 package state
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -181,5 +183,92 @@ func TestReadOnlyLeavesNothingBehind(t *testing.T) {
 	}
 	if _, err := OpenReadOnly(path); err == nil {
 		t.Error("opened garbage")
+	}
+}
+
+func TestSetAsideAndPutBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	if info, err := os.Stat(path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("others can read the album passwords: %v %v", info.Mode(), err)
+	}
+	const u = "https://x/a"
+	line := u + " password=p"
+	if err := d.Follow(u, line); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := d.Follows()
+	old := f[0]
+	old.Line = u
+	if err := d.SetAside(old); !errors.Is(err, ErrChanged) {
+		t.Errorf("a link that changed was set aside: %v", err)
+	}
+	if a, _ := d.SetAsides(); len(a) != 0 {
+		t.Errorf("a failed SetAside left %+v", a)
+	}
+	if err := d.SetAside(f[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.FollowNew(u); !errors.Is(err, ErrChanged) {
+		t.Errorf("FollowNew over a link that can be put back: %v", err)
+	}
+	a, err := d.SetAsides()
+	if err != nil || len(a) != 1 || a[0].Line != line || a[0].Removed.IsZero() {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if err := d.PutBack(a[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.PutBack(a[0]); !errors.Is(err, ErrChanged) {
+		t.Errorf("put back twice: %v", err)
+	}
+	if again, _ := d.Follows(); len(again) != 1 || again[0].Line != line || !again[0].Added.Equal(f[0].Added) {
+		t.Errorf("%+v, want %+v", again, f)
+	}
+	if err := d.FollowNew(u); !errors.Is(err, ErrChanged) {
+		t.Errorf("FollowNew over a followed link: %v", err)
+	}
+
+	// The person's own changes leave nothing to put back.
+	_ = d.SetAside(f[0])
+	if err := d.Follow(u, u); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := d.SetAsides(); len(a) != 0 {
+		t.Errorf("after following again: %+v", a)
+	}
+	f, _ = d.Follows()
+	_ = d.SetAside(f[0])
+	if ok, err := d.Unfollow(u); !ok || err != nil {
+		t.Errorf("unfollow of a link set aside: %v %v", ok, err)
+	}
+	if a, _ := d.SetAsides(); len(a) != 0 {
+		t.Errorf("after unfollowing for good: %+v", a)
+	}
+}
+
+func TestSetAsidesOfAnOlderState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.db.Exec(`DROP TABLE unfollowed`); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	if d, err = OpenReadOnly(path); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	if a, err := d.SetAsides(); err != nil || a != nil {
+		t.Errorf("%+v %v", a, err)
+	}
+	if err := d.FollowNew("https://x/a"); err == nil {
+		t.Error("a state opened for reading was changed")
 	}
 }

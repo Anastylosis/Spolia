@@ -31,7 +31,11 @@ changes it. Several Spolia runs can share one state at the same time.
   2026-12-01`), so a dead link in a scheduled list stands out. The count resets
   as soon as the link works again.
 
-It never records passwords, tokens or download links.
+- The links you [follow](usage.md#following-links), with the album password if you gave one, and those an
+  [AI app](mcp.md#changing-the-follow-list) took off the list, until you take them back or unfollow them yourself.
+
+It never records logins, tokens or download links. Because of the album passwords, a new state file is
+readable by you alone.
 
 ## --new
 

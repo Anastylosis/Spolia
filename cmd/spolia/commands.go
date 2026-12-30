@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,6 +124,9 @@ func newFollowCmd(stdin io.Reader, stderr io.Writer) *cobra.Command {
 				return err
 			}
 			defer func() { _ = st.Close() }()
+			if back, _ := cmd.Flags().GetBool("take-back"); back {
+				return takeBack(cmd, st, args, stderr)
+			}
 			links, err := followLinks(cmd, args, stdin)
 			if err != nil {
 				return usageError{err}
@@ -144,9 +148,31 @@ func newFollowCmd(stdin io.Reader, stderr io.Writer) *cobra.Command {
 	})
 	follow.Flags().StringArrayP("input", "i", nil, "read links from a file, one per line ('-' for stdin)")
 	follow.Flags().String("password", "", "album password to keep with the links")
+	follow.Flags().Bool("take-back", false, "follow links again that an AI app took off the list, with their passwords")
 	follow.Flags().String("state", "", "the state file that holds the follow list")
 
 	return follow
+}
+
+func takeBack(cmd *cobra.Command, st *state.DB, args []string, stderr io.Writer) error {
+	if len(args) == 0 || cmd.Flags().Changed("input") || cmd.Flags().Changed("password") {
+		return usageError{errors.New("--take-back takes only links, as `spolia following --unfollowed` lists them")}
+	}
+	list, err := st.SetAsides()
+	if err != nil {
+		return err
+	}
+	for _, u := range args {
+		i := slices.IndexFunc(list, func(a state.Aside) bool { return a.URL == u })
+		if i < 0 {
+			return usageError{fmt.Errorf("%s: not among what `spolia following --unfollowed` lists", u)}
+		}
+		if err := st.PutBack(list[i]); err != nil {
+			return fmt.Errorf("%s: %w", u, err)
+		}
+		_, _ = fmt.Fprintf(stderr, "Following %s\n", u)
+	}
+	return nil
 }
 
 func newUnfollowCmd(stderr io.Writer, code *int) *cobra.Command {
@@ -196,11 +222,15 @@ func newFollowingCmd(stdout, stderr io.Writer) *cobra.Command {
 				return err
 			}
 			defer func() { _ = st.Close() }()
+			format, _ := cmd.Flags().GetString("format")
+			if gone, _ := cmd.Flags().GetBool("unfollowed"); gone {
+				return listUnfollowed(st, format, stdout, stderr)
+			}
 			list, err := st.Follows()
 			if err != nil {
 				return err
 			}
-			if f, _ := cmd.Flags().GetString("format"); f == "json" {
+			if format == "json" {
 				return writeFollowing(stdout, list)
 			}
 			for _, f := range list {
@@ -220,9 +250,31 @@ func newFollowingCmd(stdout, stderr io.Writer) *cobra.Command {
 		},
 	})
 	following.Flags().String("format", "text", "text or json")
+	following.Flags().Bool("unfollowed", false, "list instead what an AI app took off the list, which spolia follow --take-back brings back")
 	following.Flags().String("state", "", "the state file that holds the follow list")
 
 	return following
+}
+
+func listUnfollowed(st *state.DB, format string, stdout, stderr io.Writer) error {
+	list, err := st.SetAsides()
+	if err != nil {
+		return err
+	}
+	if format == "json" {
+		items := []followingJSON{}
+		for _, a := range list {
+			items = append(items, followingJSON{URL: a.URL, Added: a.Added.UTC().Format(time.RFC3339), Unfollowed: a.Removed.UTC().Format(time.RFC3339)})
+		}
+		return writeFollowingItems(stdout, items)
+	}
+	for _, a := range list {
+		_, _ = fmt.Fprintf(stdout, "%s\tunfollowed %s\n", a.URL, a.Removed.Local().Format("2006-01-02 15:04"))
+	}
+	if len(list) == 0 {
+		_, _ = fmt.Fprintln(stderr, "Nothing to take back.")
+	}
+	return nil
 }
 
 func newSyncCmd(stdin io.Reader, stdout, stderr io.Writer, code *int, ran *bool) *cobra.Command {
@@ -284,6 +336,10 @@ func openFollowState(cmd *cobra.Command) (*state.DB, error) {
 
 func followLinks(cmd *cobra.Command, args []string, stdin io.Reader) ([]input.Link, error) {
 	password, _ := cmd.Flags().GetString("password")
+	if len(strings.Fields(password)) > 1 || strings.TrimSpace(password) != password {
+		// The list keeps links as lines of a links file, which end an option there.
+		return nil, errors.New("--password: the follow list cannot keep a password with spaces")
+	}
 	files, _ := cmd.Flags().GetStringArray("input")
 	var links []input.Link
 	for _, name := range files {
@@ -324,21 +380,27 @@ func lineFor(l input.Link) string {
 	return l.URL
 }
 
+type followingJSON struct {
+	URL          string `json:"url"`
+	Added        string `json:"added"`
+	LastDone     string `json:"lastDone,omitempty"`
+	NotFoundRuns int    `json:"notFoundRuns,omitempty"`
+	Unfollowed   string `json:"unfollowed,omitempty"`
+}
+
 func writeFollowing(w io.Writer, list []state.Followed) error {
-	type item struct {
-		URL          string `json:"url"`
-		Added        string `json:"added"`
-		LastDone     string `json:"lastDone,omitempty"`
-		NotFoundRuns int    `json:"notFoundRuns,omitempty"`
-	}
-	items := []item{}
+	items := []followingJSON{}
 	for _, f := range list {
-		it := item{URL: f.URL, Added: f.Added.UTC().Format(time.RFC3339), NotFoundRuns: f.NotFoundRuns}
+		it := followingJSON{URL: f.URL, Added: f.Added.UTC().Format(time.RFC3339), NotFoundRuns: f.NotFoundRuns}
 		if !f.LastDone.IsZero() {
 			it.LastDone = f.LastDone.UTC().Format(time.RFC3339)
 		}
 		items = append(items, it)
 	}
+	return writeFollowingItems(w, items)
+}
+
+func writeFollowingItems(w io.Writer, items []followingJSON) error {
 	return json.NewEncoder(w).Encode(envelope{FormatVersion: formatVersion, Command: "following", Type: "result", OK: true, Result: items})
 }
 
@@ -393,6 +455,15 @@ func setupChecks(ctx context.Context, cfg *config.Config, how setup) []check {
 		add("config notice", nil, n)
 	}
 
+	if _, err := configLayout(cfg); err != nil {
+		add("layout", err, "")
+	}
+	if err := cfg.MCP.Check(); err != nil {
+		add("mcp", err, "")
+	} else if len(cfg.MCP.Allow) > 0 {
+		add("mcp", nil, "AI apps may also change: "+strings.Join(cfg.MCP.Allow, ", "))
+	}
+
 	add("output folder", how.folder(cfg.DownloadDir), cfg.DownloadDir)
 
 	if st, err := how.openState(how.state); err != nil {
@@ -432,6 +503,20 @@ func setupChecks(ctx context.Context, cfg *config.Config, how setup) []check {
 	}
 
 	lc := cfg.Library
+	switch lc.Source {
+	case "":
+	case "stash", "cove":
+		if lc.Source == "stash" && lc.Stash.URL == "" || lc.Source == "cove" && lc.Cove.URL == "" {
+			add("library", fmt.Errorf("library.source is %s, but library.%s.url is not set", lc.Source, lc.Source), "")
+		}
+	default:
+		dir := config.ExpandPath(lc.Source)
+		fi, err := os.Stat(dir)
+		if err == nil && !fi.IsDir() {
+			err = fmt.Errorf("%s is not a folder", dir)
+		}
+		add("library folder", err, dir)
+	}
 	if lc.Stash.URL != "" {
 		var opts []stash.Option
 		if k := envValue(lc.Stash.APIKeyEnv); k != "" {
