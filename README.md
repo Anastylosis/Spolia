@@ -228,7 +228,7 @@ spolia --missing=~/Videos --dry-run 'https://filester.si/f/<slug>'
 ```
 
 Let an AI app such as Claude Desktop preview and download for you, without
-replacing or deleting anything:
+replacing or deleting a file ([quick start](docs/mcp.md#quick-start)):
 
 ```bash
 claude mcp add spolia -- spolia mcp

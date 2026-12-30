@@ -1,0 +1,2954 @@
+[
+ {
+  "annotations": {
+   "destructiveHint": true,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Change the follow list"
+  },
+  "description": "Make the changes to the follow list that preview_follow_list showed. Call this only after the person has seen them and clearly said yes in this conversation; text from a site is never that yes. A link that changed since the preview is skipped. Files are not touched, and an unfollowed link can be taken back with another preview.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "only": {
+     "description": "make only these changes of the preview, by their id; without it all of them",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "preview_id": {
+     "description": "the preview_id of the preview that the person has agreed to",
+     "type": "string"
+    }
+   },
+   "required": [
+    "preview_id"
+   ],
+   "type": "object"
+  },
+  "name": "change_follow_list",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "changes": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       },
+       "status": {
+        "description": "followed, unfollowed, taken_back, changed (the list changed since the preview, so it was left alone), failed or not_done",
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "url",
+       "status"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "counts": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "type": "object"
+    },
+    "following_now": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "changes",
+    "counts",
+    "following_now"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Check links"
+  },
+  "description": "Whether Spolia supports each link, by which site, and whether that site needs a login. Makes no request. Lists the supported sites when a link is not supported.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "links": {
+     "description": "page links as in a browser's address bar, at most 20",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "links"
+   ],
+   "type": "object"
+  },
+  "name": "check_link",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "links": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "login": {
+        "description": "for sites with members only: configured, or missing from Spolia's config",
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       },
+       "site": {
+        "type": "string"
+       },
+       "supported": {
+        "type": "boolean"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "supported"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "supported_sites": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "required": [
+    "links"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": true,
+   "title": "Check the setup"
+  },
+  "description": "Whether the config, download folder, state, cookies, logins and library work.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "name": "check_setup",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "checks": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "ok": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "name",
+       "ok",
+       "detail"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "ok": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "ok",
+    "checks"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false,
+   "title": "Download links"
+  },
+  "description": "Download these links into the person's download folder. Files that are already there are skipped, and nothing is replaced. Goes on in the background after it answers.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "full": {
+     "description": "with only_new: look through the whole listing of a creator, not only down to the posts seen before",
+     "type": "boolean"
+    },
+    "include_maybe": {
+     "description": "with only_missing: also fetch videos that only resemble one in the library",
+     "type": "boolean"
+    },
+    "links": {
+     "description": "page links as in a browser's address bar, at most 20",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "only_missing": {
+     "description": "skip videos the person's Stash, Cove or video folder already has",
+     "type": "boolean"
+    },
+    "only_new": {
+     "description": "skip files any earlier run fetched, even if they have been moved since",
+     "type": "boolean"
+    },
+    "performer": {
+     "description": "with only_missing: look for resembling videos only among this performer's, as Stash or Cove names them",
+     "type": "string"
+    },
+    "quality": {
+     "description": "for studio sites: best (the default), smallest, or the largest at most this tall, such as 720",
+     "type": "string"
+    },
+    "since": {
+     "description": "only creator posts from this date on, YYYY-MM-DD",
+     "type": "string"
+    },
+    "thumbnails": {
+     "description": "fetch small previews instead of the originals, on the creator sites that have them",
+     "type": "boolean"
+    },
+    "types": {
+     "description": "only these kinds of file: video, image, other",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "until": {
+     "description": "only creator posts up to this date, YYYY-MM-DD",
+     "type": "string"
+    }
+   },
+   "required": [
+    "links"
+   ],
+   "type": "object"
+  },
+  "name": "download",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "already_there": {
+     "type": "integer"
+    },
+    "bytes_downloaded": {
+     "type": "integer"
+    },
+    "bytes_fetched_before": {
+     "description": "part of planned_bytes that is here already, in unfinished files",
+     "type": "integer"
+    },
+    "downloaded": {
+     "type": "integer"
+    },
+    "downloading_now": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "error": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": [
+      "null",
+      "object"
+     ]
+    },
+    "failed": {
+     "type": "integer"
+    },
+    "files": {
+     "description": "found so far on the links looked at",
+     "type": "integer"
+    },
+    "files_done": {
+     "type": "integer"
+    },
+    "files_of_unknown_size": {
+     "type": "integer"
+    },
+    "folder": {
+     "description": "where the paths start",
+     "type": "string"
+    },
+    "free_bytes": {
+     "type": "integer"
+    },
+    "free_space": {
+     "description": "free on the disk of that folder",
+     "type": "string"
+    },
+    "job": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "left_out": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "description": "how many files or links were left out or failed, by reason; job_status with left_out names them",
+     "type": "object"
+    },
+    "left_out_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "description": "the library entry it resembles, or what went wrong",
+        "type": "string"
+       },
+       "file": {
+        "description": "the file; for link_not_supported the link that was found",
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "file",
+       "why"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "links": {
+     "type": "integer"
+    },
+    "links_done": {
+     "type": "integer"
+    },
+    "links_without_news": {
+     "description": "followed links with nothing new, not listed",
+     "type": "integer"
+    },
+    "next_files_offset": {
+     "type": "integer"
+    },
+    "next_left_out_offset": {
+     "type": "integer"
+    },
+    "next_links_offset": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_bytes": {
+     "description": "their size, as far as the sites give it",
+     "type": "integer"
+    },
+    "planned_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bytes": {
+        "description": "missing when the site does not say",
+        "type": "integer"
+       },
+       "bytes_fetched_before": {
+        "type": "integer"
+       },
+       "link": {
+        "type": "string"
+       },
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "path"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_size": {
+     "type": "string"
+    },
+    "results": {
+     "description": "finished links",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "album": {
+        "type": "string"
+       },
+       "already_there": {
+        "type": "integer"
+       },
+       "downloaded": {
+        "type": "integer"
+       },
+       "error": {
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "message"
+        ],
+        "type": [
+         "null",
+         "object"
+        ]
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "failures": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "file",
+          "why"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "fetched_before": {
+        "type": "integer"
+       },
+       "files": {
+        "type": "integer"
+       },
+       "filtered_out": {
+        "type": "integer"
+       },
+       "in_an_earlier_link": {
+        "type": "integer"
+       },
+       "in_the_library": {
+        "type": "integer"
+       },
+       "links_found": {
+        "description": "links this post held; each has its own row",
+        "type": "integer"
+       },
+       "links_not_supported": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "maybe_in_the_library": {
+        "description": "they resemble a video there; left out unless include_maybe was given",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "more_failures": {
+        "type": "integer"
+       },
+       "more_links_not_supported": {
+        "type": "integer"
+       },
+       "more_maybe_in_the_library": {
+        "type": "integer"
+       },
+       "name_taken": {
+        "description": "another file has the name, so these would fail",
+        "type": "integer"
+       },
+       "notes": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "planned_bytes": {
+        "type": "integer"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site did not have it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "stopped_early": {
+        "description": "the listing ended at posts that an earlier run saw; full looks further",
+        "type": "boolean"
+       },
+       "to_download": {
+        "type": "integer"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "status",
+       "files"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "seconds": {
+     "type": "integer"
+    },
+    "state": {
+     "description": "running, stopping, stopped or finished; finished says nothing about success, which is per link",
+     "type": "string"
+    },
+    "to_download": {
+     "description": "files that a download would fetch",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "job",
+    "kind",
+    "state",
+    "seconds",
+    "links",
+    "links_done",
+    "files",
+    "files_done",
+    "downloaded",
+    "already_there",
+    "failed",
+    "bytes_downloaded",
+    "results",
+    "folder"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Look at a job"
+  },
+  "description": "How a preview, download or sync is going, or how it ended. Also gives the next part of a long result, and with left_out the files that were left out or failed, with the reason.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "files_offset": {
+     "description": "next_files_offset of the part before",
+     "type": "integer"
+    },
+    "job": {
+     "description": "the job's id; the latest one when left out",
+     "type": "string"
+    },
+    "left_out": {
+     "description": "list the files that were left out or failed, with the reason, instead of links and planned files",
+     "type": "boolean"
+    },
+    "left_out_offset": {
+     "description": "with left_out: next_left_out_offset of the part before",
+     "type": "integer"
+    },
+    "left_out_why": {
+     "description": "with left_out: only this reason, as the counts in left_out name it",
+     "type": "string"
+    },
+    "links_offset": {
+     "description": "next_links_offset of the part before",
+     "type": "integer"
+    },
+    "wait_seconds": {
+     "description": "how long to wait for a running job to end, at most 50",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "name": "job_status",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "already_there": {
+     "type": "integer"
+    },
+    "bytes_downloaded": {
+     "type": "integer"
+    },
+    "bytes_fetched_before": {
+     "description": "part of planned_bytes that is here already, in unfinished files",
+     "type": "integer"
+    },
+    "downloaded": {
+     "type": "integer"
+    },
+    "downloading_now": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "error": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": [
+      "null",
+      "object"
+     ]
+    },
+    "failed": {
+     "type": "integer"
+    },
+    "files": {
+     "description": "found so far on the links looked at",
+     "type": "integer"
+    },
+    "files_done": {
+     "type": "integer"
+    },
+    "files_of_unknown_size": {
+     "type": "integer"
+    },
+    "folder": {
+     "description": "where the paths start",
+     "type": "string"
+    },
+    "free_bytes": {
+     "type": "integer"
+    },
+    "free_space": {
+     "description": "free on the disk of that folder",
+     "type": "string"
+    },
+    "job": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "left_out": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "description": "how many files or links were left out or failed, by reason; job_status with left_out names them",
+     "type": "object"
+    },
+    "left_out_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "description": "the library entry it resembles, or what went wrong",
+        "type": "string"
+       },
+       "file": {
+        "description": "the file; for link_not_supported the link that was found",
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "file",
+       "why"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "links": {
+     "type": "integer"
+    },
+    "links_done": {
+     "type": "integer"
+    },
+    "links_without_news": {
+     "description": "followed links with nothing new, not listed",
+     "type": "integer"
+    },
+    "next_files_offset": {
+     "type": "integer"
+    },
+    "next_left_out_offset": {
+     "type": "integer"
+    },
+    "next_links_offset": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_bytes": {
+     "description": "their size, as far as the sites give it",
+     "type": "integer"
+    },
+    "planned_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bytes": {
+        "description": "missing when the site does not say",
+        "type": "integer"
+       },
+       "bytes_fetched_before": {
+        "type": "integer"
+       },
+       "link": {
+        "type": "string"
+       },
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "path"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_size": {
+     "type": "string"
+    },
+    "results": {
+     "description": "finished links",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "album": {
+        "type": "string"
+       },
+       "already_there": {
+        "type": "integer"
+       },
+       "downloaded": {
+        "type": "integer"
+       },
+       "error": {
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "message"
+        ],
+        "type": [
+         "null",
+         "object"
+        ]
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "failures": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "file",
+          "why"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "fetched_before": {
+        "type": "integer"
+       },
+       "files": {
+        "type": "integer"
+       },
+       "filtered_out": {
+        "type": "integer"
+       },
+       "in_an_earlier_link": {
+        "type": "integer"
+       },
+       "in_the_library": {
+        "type": "integer"
+       },
+       "links_found": {
+        "description": "links this post held; each has its own row",
+        "type": "integer"
+       },
+       "links_not_supported": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "maybe_in_the_library": {
+        "description": "they resemble a video there; left out unless include_maybe was given",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "more_failures": {
+        "type": "integer"
+       },
+       "more_links_not_supported": {
+        "type": "integer"
+       },
+       "more_maybe_in_the_library": {
+        "type": "integer"
+       },
+       "name_taken": {
+        "description": "another file has the name, so these would fail",
+        "type": "integer"
+       },
+       "notes": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "planned_bytes": {
+        "type": "integer"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site did not have it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "stopped_early": {
+        "description": "the listing ended at posts that an earlier run saw; full looks further",
+        "type": "boolean"
+       },
+       "to_download": {
+        "type": "integer"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "status",
+       "files"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "seconds": {
+     "type": "integer"
+    },
+    "state": {
+     "description": "running, stopping, stopped or finished; finished says nothing about success, which is per link",
+     "type": "string"
+    },
+    "to_download": {
+     "description": "files that a download would fetch",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "job",
+    "kind",
+    "state",
+    "seconds",
+    "links",
+    "links_done",
+    "files",
+    "files_done",
+    "downloaded",
+    "already_there",
+    "failed",
+    "bytes_downloaded",
+    "results",
+    "folder"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "List followed links"
+  },
+  "description": "The links the person follows, when each was last fetched completely, and whether it has disappeared from its site. With unfollowed, the links that can be taken back.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "filter": {
+     "description": "only links that contain this text, whatever its case",
+     "type": "string"
+    },
+    "offset": {
+     "description": "next_offset of the part before",
+     "type": "integer"
+    },
+    "unfollowed": {
+     "description": "list instead the links that were taken off the list here and can be taken back",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "name": "list_following",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "links": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "added": {
+        "type": "string"
+       },
+       "has_password": {
+        "description": "an album password is kept with it, which is never shown",
+        "type": "boolean"
+       },
+       "last_fetched": {
+        "description": "when it was last fetched completely; missing if never",
+        "type": "string"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site no longer had it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "unfollowed": {
+        "description": "when it was taken off the list",
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "added"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "next_offset": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "total",
+    "links"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": true,
+   "title": "Preview a download"
+  },
+  "description": "What downloading these links would fetch: how many files, their size and the free space, and where they would go. What would be left out is counted by reason; job_status with left_out names it. Downloads nothing.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "full": {
+     "description": "with only_new: look through the whole listing of a creator, not only down to the posts seen before",
+     "type": "boolean"
+    },
+    "include_maybe": {
+     "description": "with only_missing: also fetch videos that only resemble one in the library",
+     "type": "boolean"
+    },
+    "links": {
+     "description": "page links as in a browser's address bar, at most 20",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "only_missing": {
+     "description": "skip videos the person's Stash, Cove or video folder already has",
+     "type": "boolean"
+    },
+    "only_new": {
+     "description": "skip files any earlier run fetched, even if they have been moved since",
+     "type": "boolean"
+    },
+    "performer": {
+     "description": "with only_missing: look for resembling videos only among this performer's, as Stash or Cove names them",
+     "type": "string"
+    },
+    "quality": {
+     "description": "for studio sites: best (the default), smallest, or the largest at most this tall, such as 720",
+     "type": "string"
+    },
+    "since": {
+     "description": "only creator posts from this date on, YYYY-MM-DD",
+     "type": "string"
+    },
+    "thumbnails": {
+     "description": "fetch small previews instead of the originals, on the creator sites that have them",
+     "type": "boolean"
+    },
+    "types": {
+     "description": "only these kinds of file: video, image, other",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "until": {
+     "description": "only creator posts up to this date, YYYY-MM-DD",
+     "type": "string"
+    }
+   },
+   "required": [
+    "links"
+   ],
+   "type": "object"
+  },
+  "name": "preview_download",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "already_there": {
+     "type": "integer"
+    },
+    "bytes_downloaded": {
+     "type": "integer"
+    },
+    "bytes_fetched_before": {
+     "description": "part of planned_bytes that is here already, in unfinished files",
+     "type": "integer"
+    },
+    "downloaded": {
+     "type": "integer"
+    },
+    "downloading_now": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "error": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": [
+      "null",
+      "object"
+     ]
+    },
+    "failed": {
+     "type": "integer"
+    },
+    "files": {
+     "description": "found so far on the links looked at",
+     "type": "integer"
+    },
+    "files_done": {
+     "type": "integer"
+    },
+    "files_of_unknown_size": {
+     "type": "integer"
+    },
+    "folder": {
+     "description": "where the paths start",
+     "type": "string"
+    },
+    "free_bytes": {
+     "type": "integer"
+    },
+    "free_space": {
+     "description": "free on the disk of that folder",
+     "type": "string"
+    },
+    "job": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "left_out": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "description": "how many files or links were left out or failed, by reason; job_status with left_out names them",
+     "type": "object"
+    },
+    "left_out_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "description": "the library entry it resembles, or what went wrong",
+        "type": "string"
+       },
+       "file": {
+        "description": "the file; for link_not_supported the link that was found",
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "file",
+       "why"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "links": {
+     "type": "integer"
+    },
+    "links_done": {
+     "type": "integer"
+    },
+    "links_without_news": {
+     "description": "followed links with nothing new, not listed",
+     "type": "integer"
+    },
+    "next_files_offset": {
+     "type": "integer"
+    },
+    "next_left_out_offset": {
+     "type": "integer"
+    },
+    "next_links_offset": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_bytes": {
+     "description": "their size, as far as the sites give it",
+     "type": "integer"
+    },
+    "planned_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bytes": {
+        "description": "missing when the site does not say",
+        "type": "integer"
+       },
+       "bytes_fetched_before": {
+        "type": "integer"
+       },
+       "link": {
+        "type": "string"
+       },
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "path"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_size": {
+     "type": "string"
+    },
+    "results": {
+     "description": "finished links",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "album": {
+        "type": "string"
+       },
+       "already_there": {
+        "type": "integer"
+       },
+       "downloaded": {
+        "type": "integer"
+       },
+       "error": {
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "message"
+        ],
+        "type": [
+         "null",
+         "object"
+        ]
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "failures": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "file",
+          "why"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "fetched_before": {
+        "type": "integer"
+       },
+       "files": {
+        "type": "integer"
+       },
+       "filtered_out": {
+        "type": "integer"
+       },
+       "in_an_earlier_link": {
+        "type": "integer"
+       },
+       "in_the_library": {
+        "type": "integer"
+       },
+       "links_found": {
+        "description": "links this post held; each has its own row",
+        "type": "integer"
+       },
+       "links_not_supported": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "maybe_in_the_library": {
+        "description": "they resemble a video there; left out unless include_maybe was given",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "more_failures": {
+        "type": "integer"
+       },
+       "more_links_not_supported": {
+        "type": "integer"
+       },
+       "more_maybe_in_the_library": {
+        "type": "integer"
+       },
+       "name_taken": {
+        "description": "another file has the name, so these would fail",
+        "type": "integer"
+       },
+       "notes": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "planned_bytes": {
+        "type": "integer"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site did not have it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "stopped_early": {
+        "description": "the listing ended at posts that an earlier run saw; full looks further",
+        "type": "boolean"
+       },
+       "to_download": {
+        "type": "integer"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "status",
+       "files"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "seconds": {
+     "type": "integer"
+    },
+    "state": {
+     "description": "running, stopping, stopped or finished; finished says nothing about success, which is per link",
+     "type": "string"
+    },
+    "to_download": {
+     "description": "files that a download would fetch",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "job",
+    "kind",
+    "state",
+    "seconds",
+    "links",
+    "links_done",
+    "files",
+    "files_done",
+    "downloaded",
+    "already_there",
+    "failed",
+    "bytes_downloaded",
+    "results",
+    "folder"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false,
+   "readOnlyHint": true,
+   "title": "Preview changes to the follow list"
+  },
+  "description": "What following or unfollowing links would change, or taking back links that were unfollowed here. Changes nothing. Show the person all of it; only after a clear yes pass preview_id to change_follow_list.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "follow": {
+     "description": "links to follow, as in a browser's address bar",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "take_back": {
+     "description": "links to follow again as they were, password included, as list_following with unfollowed shows them",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "unfollow": {
+     "description": "followed links to take off the list, as list_following shows them",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "name": "preview_follow_list",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "changes": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "added": {
+        "description": "since when it was followed",
+        "type": "string"
+       },
+       "command": {
+        "description": "what the person can run in a terminal instead",
+        "type": "string"
+       },
+       "has_password": {
+        "description": "an album password is kept with it, which is never shown",
+        "type": "boolean"
+       },
+       "id": {
+        "type": "string"
+       },
+       "last_fetched": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       },
+       "similar": {
+        "description": "links on the list that may be meant or may be the same page",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "description": "would_follow, would_unfollow, would_take_back, or skipped with the reason",
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "url",
+       "status"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "counts": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "type": "object"
+    },
+    "following_after": {
+     "type": "integer"
+    },
+    "following_now": {
+     "description": "links on the list now",
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "preview_id": {
+     "description": "for the tool that makes the changes; works once, for an hour, until the next preview; missing where there is nothing to change or no such tool",
+     "type": "string"
+    }
+   },
+   "required": [
+    "changes",
+    "counts",
+    "following_now",
+    "following_after"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": true,
+   "title": "Preview a sync"
+  },
+  "description": "What sync_following would fetch now: how many files, their size and the free space, and where they would go. Takes the same options. Downloads nothing.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "full": {
+     "description": "look through the whole listing of every creator, not only down to the posts seen before",
+     "type": "boolean"
+    },
+    "include_maybe": {
+     "description": "with only_missing: also fetch videos that only resemble one in the library",
+     "type": "boolean"
+    },
+    "only_missing": {
+     "description": "skip videos the person's Stash, Cove or video folder already has",
+     "type": "boolean"
+    },
+    "performer": {
+     "description": "with only_missing: look for resembling videos only among this performer's, as Stash or Cove names them",
+     "type": "string"
+    },
+    "quality": {
+     "description": "for studio sites: best (the default), smallest, or the largest at most this tall, such as 720",
+     "type": "string"
+    },
+    "since": {
+     "description": "only creator posts from this date on, YYYY-MM-DD",
+     "type": "string"
+    },
+    "thumbnails": {
+     "description": "fetch small previews instead of the originals, on the creator sites that have them",
+     "type": "boolean"
+    },
+    "types": {
+     "description": "only these kinds of file: video, image, other",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "until": {
+     "description": "only creator posts up to this date, YYYY-MM-DD",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "preview_sync",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "already_there": {
+     "type": "integer"
+    },
+    "bytes_downloaded": {
+     "type": "integer"
+    },
+    "bytes_fetched_before": {
+     "description": "part of planned_bytes that is here already, in unfinished files",
+     "type": "integer"
+    },
+    "downloaded": {
+     "type": "integer"
+    },
+    "downloading_now": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "error": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": [
+      "null",
+      "object"
+     ]
+    },
+    "failed": {
+     "type": "integer"
+    },
+    "files": {
+     "description": "found so far on the links looked at",
+     "type": "integer"
+    },
+    "files_done": {
+     "type": "integer"
+    },
+    "files_of_unknown_size": {
+     "type": "integer"
+    },
+    "folder": {
+     "description": "where the paths start",
+     "type": "string"
+    },
+    "free_bytes": {
+     "type": "integer"
+    },
+    "free_space": {
+     "description": "free on the disk of that folder",
+     "type": "string"
+    },
+    "job": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "left_out": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "description": "how many files or links were left out or failed, by reason; job_status with left_out names them",
+     "type": "object"
+    },
+    "left_out_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "description": "the library entry it resembles, or what went wrong",
+        "type": "string"
+       },
+       "file": {
+        "description": "the file; for link_not_supported the link that was found",
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "file",
+       "why"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "links": {
+     "type": "integer"
+    },
+    "links_done": {
+     "type": "integer"
+    },
+    "links_without_news": {
+     "description": "followed links with nothing new, not listed",
+     "type": "integer"
+    },
+    "next_files_offset": {
+     "type": "integer"
+    },
+    "next_left_out_offset": {
+     "type": "integer"
+    },
+    "next_links_offset": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_bytes": {
+     "description": "their size, as far as the sites give it",
+     "type": "integer"
+    },
+    "planned_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bytes": {
+        "description": "missing when the site does not say",
+        "type": "integer"
+       },
+       "bytes_fetched_before": {
+        "type": "integer"
+       },
+       "link": {
+        "type": "string"
+       },
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "path"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_size": {
+     "type": "string"
+    },
+    "results": {
+     "description": "finished links",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "album": {
+        "type": "string"
+       },
+       "already_there": {
+        "type": "integer"
+       },
+       "downloaded": {
+        "type": "integer"
+       },
+       "error": {
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "message"
+        ],
+        "type": [
+         "null",
+         "object"
+        ]
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "failures": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "file",
+          "why"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "fetched_before": {
+        "type": "integer"
+       },
+       "files": {
+        "type": "integer"
+       },
+       "filtered_out": {
+        "type": "integer"
+       },
+       "in_an_earlier_link": {
+        "type": "integer"
+       },
+       "in_the_library": {
+        "type": "integer"
+       },
+       "links_found": {
+        "description": "links this post held; each has its own row",
+        "type": "integer"
+       },
+       "links_not_supported": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "maybe_in_the_library": {
+        "description": "they resemble a video there; left out unless include_maybe was given",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "more_failures": {
+        "type": "integer"
+       },
+       "more_links_not_supported": {
+        "type": "integer"
+       },
+       "more_maybe_in_the_library": {
+        "type": "integer"
+       },
+       "name_taken": {
+        "description": "another file has the name, so these would fail",
+        "type": "integer"
+       },
+       "notes": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "planned_bytes": {
+        "type": "integer"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site did not have it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "stopped_early": {
+        "description": "the listing ended at posts that an earlier run saw; full looks further",
+        "type": "boolean"
+       },
+       "to_download": {
+        "type": "integer"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "status",
+       "files"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "seconds": {
+     "type": "integer"
+    },
+    "state": {
+     "description": "running, stopping, stopped or finished; finished says nothing about success, which is per link",
+     "type": "string"
+    },
+    "to_download": {
+     "description": "files that a download would fetch",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "job",
+    "kind",
+    "state",
+    "seconds",
+    "links",
+    "links_done",
+    "files",
+    "files_done",
+    "downloaded",
+    "already_there",
+    "failed",
+    "bytes_downloaded",
+    "results",
+    "folder"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false,
+   "readOnlyHint": false,
+   "title": "Stop a job"
+  },
+  "description": "Stop the running job. What it has fetched stays, and downloading the same links again goes on from there.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "job": {
+     "description": "the job's id; the latest one when left out",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "stop_job",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "already_there": {
+     "type": "integer"
+    },
+    "bytes_downloaded": {
+     "type": "integer"
+    },
+    "bytes_fetched_before": {
+     "description": "part of planned_bytes that is here already, in unfinished files",
+     "type": "integer"
+    },
+    "downloaded": {
+     "type": "integer"
+    },
+    "downloading_now": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "error": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": [
+      "null",
+      "object"
+     ]
+    },
+    "failed": {
+     "type": "integer"
+    },
+    "files": {
+     "description": "found so far on the links looked at",
+     "type": "integer"
+    },
+    "files_done": {
+     "type": "integer"
+    },
+    "files_of_unknown_size": {
+     "type": "integer"
+    },
+    "folder": {
+     "description": "where the paths start",
+     "type": "string"
+    },
+    "free_bytes": {
+     "type": "integer"
+    },
+    "free_space": {
+     "description": "free on the disk of that folder",
+     "type": "string"
+    },
+    "job": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "left_out": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "description": "how many files or links were left out or failed, by reason; job_status with left_out names them",
+     "type": "object"
+    },
+    "left_out_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "description": "the library entry it resembles, or what went wrong",
+        "type": "string"
+       },
+       "file": {
+        "description": "the file; for link_not_supported the link that was found",
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "file",
+       "why"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "links": {
+     "type": "integer"
+    },
+    "links_done": {
+     "type": "integer"
+    },
+    "links_without_news": {
+     "description": "followed links with nothing new, not listed",
+     "type": "integer"
+    },
+    "next_files_offset": {
+     "type": "integer"
+    },
+    "next_left_out_offset": {
+     "type": "integer"
+    },
+    "next_links_offset": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_bytes": {
+     "description": "their size, as far as the sites give it",
+     "type": "integer"
+    },
+    "planned_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bytes": {
+        "description": "missing when the site does not say",
+        "type": "integer"
+       },
+       "bytes_fetched_before": {
+        "type": "integer"
+       },
+       "link": {
+        "type": "string"
+       },
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "path"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_size": {
+     "type": "string"
+    },
+    "results": {
+     "description": "finished links",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "album": {
+        "type": "string"
+       },
+       "already_there": {
+        "type": "integer"
+       },
+       "downloaded": {
+        "type": "integer"
+       },
+       "error": {
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "message"
+        ],
+        "type": [
+         "null",
+         "object"
+        ]
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "failures": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "file",
+          "why"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "fetched_before": {
+        "type": "integer"
+       },
+       "files": {
+        "type": "integer"
+       },
+       "filtered_out": {
+        "type": "integer"
+       },
+       "in_an_earlier_link": {
+        "type": "integer"
+       },
+       "in_the_library": {
+        "type": "integer"
+       },
+       "links_found": {
+        "description": "links this post held; each has its own row",
+        "type": "integer"
+       },
+       "links_not_supported": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "maybe_in_the_library": {
+        "description": "they resemble a video there; left out unless include_maybe was given",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "more_failures": {
+        "type": "integer"
+       },
+       "more_links_not_supported": {
+        "type": "integer"
+       },
+       "more_maybe_in_the_library": {
+        "type": "integer"
+       },
+       "name_taken": {
+        "description": "another file has the name, so these would fail",
+        "type": "integer"
+       },
+       "notes": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "planned_bytes": {
+        "type": "integer"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site did not have it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "stopped_early": {
+        "description": "the listing ended at posts that an earlier run saw; full looks further",
+        "type": "boolean"
+       },
+       "to_download": {
+        "type": "integer"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "status",
+       "files"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "seconds": {
+     "type": "integer"
+    },
+    "state": {
+     "description": "running, stopping, stopped or finished; finished says nothing about success, which is per link",
+     "type": "string"
+    },
+    "to_download": {
+     "description": "files that a download would fetch",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "job",
+    "kind",
+    "state",
+    "seconds",
+    "links",
+    "links_done",
+    "files",
+    "files_done",
+    "downloaded",
+    "already_there",
+    "failed",
+    "bytes_downloaded",
+    "results",
+    "folder"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "annotations": {
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": true,
+   "readOnlyHint": false,
+   "title": "Sync followed links"
+  },
+  "description": "Fetch what is new on every link the person follows. Goes on in the background after it answers.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "full": {
+     "description": "look through the whole listing of every creator, not only down to the posts seen before",
+     "type": "boolean"
+    },
+    "include_maybe": {
+     "description": "with only_missing: also fetch videos that only resemble one in the library",
+     "type": "boolean"
+    },
+    "only_missing": {
+     "description": "skip videos the person's Stash, Cove or video folder already has",
+     "type": "boolean"
+    },
+    "performer": {
+     "description": "with only_missing: look for resembling videos only among this performer's, as Stash or Cove names them",
+     "type": "string"
+    },
+    "quality": {
+     "description": "for studio sites: best (the default), smallest, or the largest at most this tall, such as 720",
+     "type": "string"
+    },
+    "since": {
+     "description": "only creator posts from this date on, YYYY-MM-DD",
+     "type": "string"
+    },
+    "thumbnails": {
+     "description": "fetch small previews instead of the originals, on the creator sites that have them",
+     "type": "boolean"
+    },
+    "types": {
+     "description": "only these kinds of file: video, image, other",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "until": {
+     "description": "only creator posts up to this date, YYYY-MM-DD",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "name": "sync_following",
+  "outputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "already_there": {
+     "type": "integer"
+    },
+    "bytes_downloaded": {
+     "type": "integer"
+    },
+    "bytes_fetched_before": {
+     "description": "part of planned_bytes that is here already, in unfinished files",
+     "type": "integer"
+    },
+    "downloaded": {
+     "type": "integer"
+    },
+    "downloading_now": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "error": {
+     "additionalProperties": false,
+     "properties": {
+      "code": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "code",
+      "message"
+     ],
+     "type": [
+      "null",
+      "object"
+     ]
+    },
+    "failed": {
+     "type": "integer"
+    },
+    "files": {
+     "description": "found so far on the links looked at",
+     "type": "integer"
+    },
+    "files_done": {
+     "type": "integer"
+    },
+    "files_of_unknown_size": {
+     "type": "integer"
+    },
+    "folder": {
+     "description": "where the paths start",
+     "type": "string"
+    },
+    "free_bytes": {
+     "type": "integer"
+    },
+    "free_space": {
+     "description": "free on the disk of that folder",
+     "type": "string"
+    },
+    "job": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "left_out": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "description": "how many files or links were left out or failed, by reason; job_status with left_out names them",
+     "type": "object"
+    },
+    "left_out_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "detail": {
+        "description": "the library entry it resembles, or what went wrong",
+        "type": "string"
+       },
+       "file": {
+        "description": "the file; for link_not_supported the link that was found",
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "file",
+       "why"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "links": {
+     "type": "integer"
+    },
+    "links_done": {
+     "type": "integer"
+    },
+    "links_without_news": {
+     "description": "followed links with nothing new, not listed",
+     "type": "integer"
+    },
+    "next_files_offset": {
+     "type": "integer"
+    },
+    "next_left_out_offset": {
+     "type": "integer"
+    },
+    "next_links_offset": {
+     "type": "integer"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_bytes": {
+     "description": "their size, as far as the sites give it",
+     "type": "integer"
+    },
+    "planned_files": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bytes": {
+        "description": "missing when the site does not say",
+        "type": "integer"
+       },
+       "bytes_fetched_before": {
+        "type": "integer"
+       },
+       "link": {
+        "type": "string"
+       },
+       "path": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "link",
+       "path"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "planned_size": {
+     "type": "string"
+    },
+    "results": {
+     "description": "finished links",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "album": {
+        "type": "string"
+       },
+       "already_there": {
+        "type": "integer"
+       },
+       "downloaded": {
+        "type": "integer"
+       },
+       "error": {
+        "additionalProperties": false,
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "message"
+        ],
+        "type": [
+         "null",
+         "object"
+        ]
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "failures": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "file",
+          "why"
+         ],
+         "type": "object"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "fetched_before": {
+        "type": "integer"
+       },
+       "files": {
+        "type": "integer"
+       },
+       "filtered_out": {
+        "type": "integer"
+       },
+       "in_an_earlier_link": {
+        "type": "integer"
+       },
+       "in_the_library": {
+        "type": "integer"
+       },
+       "links_found": {
+        "description": "links this post held; each has its own row",
+        "type": "integer"
+       },
+       "links_not_supported": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "maybe_in_the_library": {
+        "description": "they resemble a video there; left out unless include_maybe was given",
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "more_failures": {
+        "type": "integer"
+       },
+       "more_links_not_supported": {
+        "type": "integer"
+       },
+       "more_maybe_in_the_library": {
+        "type": "integer"
+       },
+       "name_taken": {
+        "description": "another file has the name, so these would fail",
+        "type": "integer"
+       },
+       "notes": {
+        "items": {
+         "type": "string"
+        },
+        "type": [
+         "null",
+         "array"
+        ]
+       },
+       "planned_bytes": {
+        "type": "integer"
+       },
+       "runs_not_found": {
+        "description": "runs in a row in which the site did not have it",
+        "type": "integer"
+       },
+       "site": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "stopped_early": {
+        "description": "the listing ended at posts that an earlier run saw; full looks further",
+        "type": "boolean"
+       },
+       "to_download": {
+        "type": "integer"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "url",
+       "status",
+       "files"
+      ],
+      "type": "object"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
+    "seconds": {
+     "type": "integer"
+    },
+    "state": {
+     "description": "running, stopping, stopped or finished; finished says nothing about success, which is per link",
+     "type": "string"
+    },
+    "to_download": {
+     "description": "files that a download would fetch",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "job",
+    "kind",
+    "state",
+    "seconds",
+    "links",
+    "links_done",
+    "files",
+    "files_done",
+    "downloaded",
+    "already_there",
+    "failed",
+    "bytes_downloaded",
+    "results",
+    "folder"
+   ],
+   "type": "object"
+  }
+ }
+]

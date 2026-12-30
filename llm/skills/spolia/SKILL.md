@@ -12,9 +12,17 @@ run. It needs no browser.
 ## MCP tools first
 
 If spolia's MCP tools are available, prefer them: `check_link`,
-`preview_download`, `download`, `list_following`, `sync_following`, `job_status`,
-`stop_job` and `check_setup`. They never replace or delete a file, and long
-downloads go on as jobs that you can ask about.
+`preview_download`, `download`, `list_following`, `preview_sync`, `sync_following`,
+`preview_follow_list`, `job_status`, `stop_job` and `check_setup`. They never replace
+or delete a file, and long downloads go on as jobs that you can ask about.
+
+- Before a download or sync, call its preview. Tell the user how many
+  files it is, their size and the free space, then pass the same options to the download.
+- When the user misses a file, ask `job_status` for the files left out: it lists them with
+  the reason.
+- To follow, unfollow or take back links, call `preview_follow_list` and show the user every
+  change. If `change_follow_list` is there, pass it the id of that preview after a clear yes. If
+  it is not, give the user the commands from the preview; do not run them around the setting.
 
 ## Always ask for JSON
 
@@ -95,7 +103,8 @@ has a login, and changes nothing.
 - `--no-resume`, which starts unfinished files over.
 - `spolia sync` without `--dry-run`, unless the user asked for it: it downloads from
   every followed link.
-- `spolia follow` and `spolia unfollow`, which change the user's list.
+- `spolia follow` and `spolia unfollow`, which change the user's list. `spolia unfollow`
+  in a terminal also forgets the password kept with the link.
 - `spolia config init --force`, which replaces the config file. Without `--force`
   it only writes one if there is none.
 - `--password`, `--cookies` and logins. Use only what the user gives you for this.

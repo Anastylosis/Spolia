@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"runtime/debug"
 	"slices"
@@ -39,11 +40,17 @@ type job struct {
 	links   []mcpLink
 	planned []mcpFile
 	notes   []string
-	same    int // links of a sync with nothing new
+	leftOut []mcpLeftOut
+	why     map[string]int // leftOut by reason
+	same    int            // links of a sync with nothing new
 	files   int
 	sum     mcpSums
+	free    int64 // on the disk of the download folder, or -1
 	active  map[*jobProgress]bool
 }
+
+// looks reports whether the job only previews.
+func (j *job) looks() bool { return j.kind == toolPreview || j.kind == toolPreviewSync }
 
 func (j *job) running() bool {
 	select {
@@ -76,6 +83,7 @@ func (m *mcpServer) start(ctx context.Context, req *mcp.CallToolRequest, kind st
 	j := &job{
 		id: strconv.Itoa(next), kind: kind, started: time.Now(), cancel: cancel,
 		ended: make(chan struct{}), total: links, active: map[*jobProgress]bool{},
+		why: map[string]int{}, free: -1,
 	}
 	m.jobs = append(m.jobs, j)
 	if len(m.jobs) > mcpJobs {
@@ -114,7 +122,7 @@ func (m *mcpServer) start(ctx context.Context, req *mcp.CallToolRequest, kind st
 			return mcpJob{}, err
 		}
 	}
-	return m.view(j, 0, 0), nil
+	return m.view(j, statusArgs{}), nil
 }
 
 // follow waits for a job, telling the app how it goes if the app wants that.
@@ -190,11 +198,12 @@ func (m *mcpServer) runLinks(ctx context.Context, j *job, links []input.Link, ho
 	if m.loginErr != nil {
 		return configError{m.loginErr}
 	}
-	dry := j.kind == toolPreview
-	if !dry {
-		if err := folderThere(m.cfg.DownloadDir); err != nil {
+	dry := j.looks()
+	if err := folderThere(m.cfg.DownloadDir); err != nil {
+		if !dry {
 			return err
 		}
+		j.note("the download folder is not there now, so this cannot tell what is already in it, and a download would be refused")
 	}
 	cookies, err := readCookies(m.cfg.Cookies)
 	if err != nil {
@@ -207,15 +216,26 @@ func (m *mcpServer) runLinks(ctx context.Context, j *job, links []input.Link, ho
 			g.SetAccountToken(m.cfg.Sites.Gofile.AccountToken)
 		}
 	}
+	own := map[string]bool{}
 	for i := range links {
-		m.learn(links[i].Options.Password)
+		own[links[i].URL] = true
+		m.learnLink(links[i].URL, links[i].Options.Password)
 		links[i].Options.Cookies = cookies
 		links[i].Options.Types = how.types
+		links[i].Options.Quality = how.quality
+		links[i].Options.Thumbnails = how.thumbnails
 	}
 	r := newRunner(m.cfg, m.lay)
 	r.Engine.HTTPClient = m.client
 	r.Engine.KeepExisting = true
-	r.DryRun, r.New, r.Select, r.Filters, r.Events = dry, how.onlyNew, how.sel, how.key(), &jobEvents{m: m, j: j}
+	r.DryRun, r.New, r.Full, r.Select, r.Filters, r.Events = dry, how.onlyNew, how.full, how.sel, how.key(), &jobEvents{m: m, j: j}
+	r.Match = func(u string) site.Site {
+		if own[u] {
+			return site.Match(u)
+		}
+		s, _ := supported(u) // found in a post
+		return s
+	}
 	if r.State, err = m.openState(dry, how.onlyNew); err != nil {
 		return err
 	}
@@ -228,12 +248,30 @@ func (m *mcpServer) runLinks(ctx context.Context, j *job, links []input.Link, ho
 		if err != nil {
 			return &mcpError{Code: "library", Message: "only_missing needs a library: the person can set library.stash.url or library.cove.url in Spolia's config"}
 		}
-		if r.Filter, err = missingFilter(ctx, src, m.cfg.Library, "", false, log.Writer()); err != nil {
+		if how.performer != "" && src != "stash" && src != "cove" {
+			return mcpInvalid("performer needs Stash or Cove as the library; the configured one is a folder, which knows no performers")
+		}
+		if r.Filter, err = missingFilter(ctx, src, m.cfg.Library, how.performer, how.maybe, log.Writer()); err != nil {
 			return libraryError{err}
 		}
 	}
 	r.Run(ctx, links)
+	if dry {
+		free := freeSpace(m.cfg.DownloadDir)
+		j.mu.Lock()
+		j.free = free
+		j.mu.Unlock()
+	}
 	return nil
+}
+
+// passwordCommand is what the person types for a link with a password.
+func (m *mcpServer) passwordCommand() string {
+	words := "spolia --password <password>"
+	if m.folderFlag {
+		words += " -o <download folder>"
+	}
+	return words + " <link>"
 }
 
 func (j *job) note(s string) {
@@ -276,13 +314,36 @@ func (e *jobEvents) LinkResolved(r *run.LinkResult) {
 func (e *jobEvents) LinkDone(r *run.LinkResult) {
 	row := e.m.link(r)
 	var files []mcpFile
+	var out []mcpLeftOut
+	leave := func(name, why, detail string) {
+		out = append(out, mcpLeftOut{Link: row.URL, File: name, Why: why, Detail: detail})
+	}
+	for _, l := range r.LeftOut {
+		leave(e.m.text(l.Name, mcpText), l.Why, e.m.text(l.Like, mcpText))
+	}
+	for _, u := range r.NotFollowed {
+		leave(e.m.foundURL(u), notSupported, "")
+	}
+	for _, f := range r.Failures {
+		leave(e.m.text(f.File.Name, mcpText), whyFailed, e.m.text(f.Err.Error(), mcpText))
+	}
 	for i, p := range r.Paths {
 		f := r.Album.Files[i]
-		if _, ok := engine.Complete(p, f); ok {
+		path := e.m.text(relPath(e.m.cfg.DownloadDir, p), 2*mcpText)
+		found := engine.Look(p, f)
+		switch {
+		case found.Complete:
 			row.Present++
+			leave(path, alreadyThere, "")
+			continue
+		case found.Taken:
+			row.Taken++
+			leave(path, nameTaken, "another file has this name here; a download leaves it alone and reports a failure")
 			continue
 		}
-		files = append(files, mcpFile{Link: row.URL, Path: e.m.text(relPath(e.m.cfg.DownloadDir, p), mcpText), Bytes: max(f.Size, 0)})
+		files = append(files, mcpFile{Link: row.URL, Path: path, Bytes: max(f.Size, 0), Started: found.Started})
+		row.Planned++
+		row.PlannedBytes += max(f.Size, 0)
 	}
 	j := e.j
 	j.mu.Lock()
@@ -297,14 +358,20 @@ func (e *jobEvents) LinkDone(r *run.LinkResult) {
 	s.Present += row.Present
 	s.Failed += r.Failed
 	s.Bytes += r.Bytes
+	s.Planned += len(files)
+	for _, l := range out {
+		j.why[l.Why]++
+	}
+	j.leftOut = append(j.leftOut, out...)
 	for _, f := range files {
 		s.PlannedBytes += f.Bytes
+		s.Started += f.Started
 		if f.Bytes == 0 {
 			s.UnknownSizes++
 		}
 	}
 	j.planned = append(j.planned, files...)
-	if j.kind == toolSync && r.Status == run.Done && r.Files == 0 && r.Expansion == nil && len(row.MaybeOwned) == 0 && len(row.Notes) == 0 {
+	if (j.kind == toolSync || j.kind == toolPreviewSync) && r.Status == run.Done && r.Files == 0 && r.Expansion == nil && len(row.MaybeOwned) == 0 && len(row.Notes) == 0 {
 		j.same++
 		return
 	}
@@ -397,8 +464,14 @@ type mcpJob struct {
 	NextLinks    int       `json:"next_links_offset,omitempty"`
 	PlannedFiles []mcpFile `json:"planned_files,omitempty"`
 	NextPlanned  int       `json:"next_files_offset,omitempty"`
-	Folder       string    `json:"folder" jsonschema:"where the paths start"`
-	Notes        []string  `json:"notes,omitempty"`
+	// LeftOut counts what a download would not fetch, or did not.
+	LeftOut      map[string]int `json:"left_out,omitempty" jsonschema:"how many files or links were left out or failed, by reason; job_status with left_out names them"`
+	LeftOutFiles []mcpLeftOut   `json:"left_out_files,omitempty"`
+	NextLeftOut  int            `json:"next_left_out_offset,omitempty"`
+	Folder       string         `json:"folder" jsonschema:"where the paths start"`
+	Free         string         `json:"free_space,omitempty" jsonschema:"free on the disk of that folder"`
+	FreeBytes    int64          `json:"free_bytes,omitempty"`
+	Notes        []string       `json:"notes,omitempty"`
 }
 
 type mcpSums struct {
@@ -406,9 +479,31 @@ type mcpSums struct {
 	Present      int    `json:"already_there"`
 	Failed       int    `json:"failed"`
 	Bytes        int64  `json:"bytes_downloaded"`
-	PlannedBytes int64  `json:"planned_bytes,omitempty"`
-	Planned      string `json:"planned_size,omitempty"`
+	Planned      int    `json:"to_download,omitempty" jsonschema:"files that a download would fetch"`
+	PlannedBytes int64  `json:"planned_bytes,omitempty" jsonschema:"their size, as far as the sites give it"`
+	PlannedSize  string `json:"planned_size,omitempty"`
+	Started      int64  `json:"bytes_fetched_before,omitempty" jsonschema:"part of planned_bytes that is here already, in unfinished files"`
 	UnknownSizes int    `json:"files_of_unknown_size,omitempty"`
+}
+
+// Reasons beside those of a run.
+const (
+	alreadyThere = "already_there"
+	nameTaken    = "name_taken"
+	notSupported = "link_not_supported"
+	whyFailed    = "failed"
+)
+
+var leftOutReasons = []string{
+	run.OtherType, run.OutsideDates, run.FetchedBefore, run.InEarlierLink, run.InLibrary, run.MaybeInLibrary,
+	alreadyThere, nameTaken, notSupported, whyFailed,
+}
+
+type mcpLeftOut struct {
+	Link   string `json:"link"`
+	File   string `json:"file" jsonschema:"the file; for link_not_supported the link that was found"`
+	Why    string `json:"why"`
+	Detail string `json:"detail,omitempty" jsonschema:"the library entry it resembles, or what went wrong"`
 }
 
 type mcpLink struct {
@@ -425,11 +520,17 @@ type mcpLink struct {
 	Excluded   int `json:"filtered_out,omitempty"`
 	Duplicates int `json:"in_an_earlier_link,omitempty"`
 	Owned      int `json:"in_the_library,omitempty"`
+	Taken      int `json:"name_taken,omitempty" jsonschema:"another file has the name, so these would fail"`
+
+	Planned      int   `json:"to_download,omitempty"`
+	PlannedBytes int64 `json:"planned_bytes,omitempty"`
+	StoppedEarly bool  `json:"stopped_early,omitempty" jsonschema:"the listing ended at posts that an earlier run saw; full looks further"`
+	NotFoundRuns int   `json:"runs_not_found,omitempty" jsonschema:"runs in a row in which the site did not have it"`
 
 	Error        *mcpError    `json:"error,omitempty"`
 	Failures     []mcpFailure `json:"failures,omitempty"`
 	MoreFailures int          `json:"more_failures,omitempty"`
-	MaybeOwned   []string     `json:"maybe_in_the_library,omitempty" jsonschema:"left out because they resemble a video there"`
+	MaybeOwned   []string     `json:"maybe_in_the_library,omitempty" jsonschema:"they resemble a video there; left out unless include_maybe was given"`
 	MoreMaybe    int          `json:"more_maybe_in_the_library,omitempty"`
 	Found        int          `json:"links_found,omitempty" jsonschema:"links this post held; each has its own row"`
 	NotFollowed  []string     `json:"links_not_supported,omitempty"`
@@ -446,14 +547,16 @@ type mcpFile struct {
 	Link  string `json:"link"`
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes,omitempty" jsonschema:"missing when the site does not say"`
+	// Started is what an unfinished download left.
+	Started int64 `json:"bytes_fetched_before,omitempty"`
 }
 
 func (m *mcpServer) link(r *run.LinkResult) mcpLink {
 	out := mcpLink{
-		URL: clip(m.clean(r.Link.URL), 2*mcpText), Site: r.Site, Status: r.Status, Files: r.Files,
+		URL: m.shownURL(r.Link.URL), Site: r.Site, Status: r.Status, Files: r.Files,
 		Downloaded: r.Downloaded, Present: r.Present, Failed: r.Failed,
 		Before: r.Before, Excluded: r.Excluded, Duplicates: r.Duplicates, Owned: r.Owned,
-		Error: m.explain(r.Err),
+		StoppedEarly: r.StoppedEarly, NotFoundRuns: r.NotFoundRuns, Error: m.explain(r.Err),
 	}
 	if r.Album != nil {
 		out.Album = m.text(r.Album.Name, mcpText)
@@ -486,7 +589,7 @@ func (m *mcpServer) link(r *run.LinkResult) mcpLink {
 				out.MoreNot = len(r.NotFollowed) - i
 				break
 			}
-			out.NotFollowed = append(out.NotFollowed, clip(m.clean(u), mcpText))
+			out.NotFollowed = append(out.NotFollowed, m.foundURL(u))
 		}
 	}
 	return out
@@ -509,7 +612,9 @@ func page[T any](items []T, offset int, room *int) ([]T, int) {
 	return slices.Clone(items[offset:]), 0
 }
 
-func (m *mcpServer) view(j *job, links, files int) mcpJob {
+// view is a job as an answer shows it: a page of its links and files, or with
+// in.LeftOut one of what it left out.
+func (m *mcpServer) view(j *job, in statusArgs) mcpJob {
 	running := j.running()
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -527,7 +632,16 @@ func (m *mcpServer) view(j *job, links, files int) mcpJob {
 	}
 	out.Seconds = int(end.Sub(j.started).Seconds())
 	if out.PlannedBytes > 0 {
-		out.Planned = formatSize(out.PlannedBytes)
+		out.PlannedSize = formatSize(out.PlannedBytes)
+	}
+	if len(j.why) > 0 {
+		out.LeftOut = maps.Clone(j.why)
+	}
+	if j.free >= 0 {
+		out.Free, out.FreeBytes = formatSize(j.free), j.free
+		if need := out.PlannedBytes - out.Started; need > j.free {
+			out.Notes = append(out.Notes, fmt.Sprintf("not enough space: %s to fetch, %s free", formatSize(need), formatSize(j.free)))
+		}
 	}
 	for p := range j.active {
 		out.Downloaded += p.done
@@ -547,43 +661,70 @@ func (m *mcpServer) view(j *job, links, files int) mcpJob {
 	out.Now = out.Now[:min(len(out.Now), mcpDetails)]
 
 	room := mcpAnswer
-	if j.kind == toolPreview {
+	switch {
+	case in.LeftOut:
+		rows := j.leftOut
+		if in.Why != "" {
+			rows = nil
+			for _, l := range j.leftOut {
+				if l.Why == in.Why {
+					rows = append(rows, l)
+				}
+			}
+		}
+		out.Results = []mcpLink{}
+		out.LeftOutFiles, out.NextLeftOut = page(rows, in.LeftOutFrom, &room)
+	case j.looks():
 		out.FilesDone = 0
-		out.Results, out.NextLinks = page(j.links, links, &room)
+		out.Results, out.NextLinks = page(j.links, in.Links, &room)
 		room = max(room, mcpAnswer/2)
-		out.PlannedFiles, out.NextPlanned = page(j.planned, files, &room)
-	} else {
-		out.Results, out.NextLinks = page(j.links, links, &room)
+		out.PlannedFiles, out.NextPlanned = page(j.planned, in.Files, &room)
+	default:
+		out.Results, out.NextLinks = page(j.links, in.Links, &room)
 	}
 	if slices.ContainsFunc(out.Results, func(l mcpLink) bool { return l.Error != nil && l.Error.Code == "auth_required" }) {
-		out.Notes = append(out.Notes, "a link that needs a password, login or cookies is for the person: `spolia --password ... <link>` in a terminal, or `logins` and `cookies` in Spolia's config")
+		out.Notes = append(out.Notes, "a link that needs a password, login or cookies is for the person: `"+m.passwordCommand()+"` in a terminal, or `logins` and `cookies` in Spolia's config")
 	}
 	return out
 }
 
 // choice is what an AI may choose about a run.
 type choice struct {
-	onlyNew, missing bool
-	since, until     string
-	types            []string
-	sel              run.Select
+	onlyNew, full  bool
+	missing, maybe bool
+	performer      string
+	since, until   string
+	types          []string
+	quality        string
+	thumbnails     bool
+	sel            run.Select
 }
 
 // key names the choices as filterKey does, so that a link fetched here and on
 // the command line with the same ones counts as the same.
 func (c choice) key() string {
 	var parts []string
-	if c.missing {
-		parts = append(parts, "missing="+fromConfig)
+	add := func(name, value string) {
+		if value != "" {
+			parts = append(parts, name+"="+value)
+		}
 	}
-	if c.since != "" {
-		parts = append(parts, "since="+c.since)
+	if c.missing {
+		add("missing", fromConfig)
+	}
+	if c.maybe {
+		add("maybe", "true")
+	}
+	if c.thumbnails {
+		add("thumbnails", "true")
 	}
 	if len(c.types) > 0 {
-		parts = append(parts, "type=["+strings.Join(c.types, ",")+"]")
+		add("type", "["+strings.Join(c.types, ",")+"]")
 	}
-	if c.until != "" {
-		parts = append(parts, "until="+c.until)
-	}
+	add("performer", c.performer)
+	add("quality", c.quality)
+	add("since", c.since)
+	add("until", c.until)
+	slices.Sort(parts)
 	return strings.Join(parts, " ")
 }

@@ -14,7 +14,8 @@ download, one into a folder that already holds files, `--no-resume`, `sync`, `fo
 `config init --force`, and any use of a password or cookies.
 
 Apps that support local MCP servers can use `spolia mcp`, with or without the skill.
-It never replaces or deletes a file. See [mcp.md](../docs/mcp.md).
+It never replaces or deletes a file, and changes the follow list only if your config allows it and after a
+preview. See [mcp.md](../docs/mcp.md).
 
 ## Installing the skill
 

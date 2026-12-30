@@ -6,6 +6,7 @@ Spolia handles credentials in one place:
 
 - **Site account tokens** — some sites (e.g. Gofile) accept an optional account token to unlock content that guest access cannot reach
 - **Site logins** — `logins:` in the config holds memberships (the Porn Nerd Network). The password can sit in the config itself, in an environment variable, or in a separate file; with none, Spolia asks on the terminal. Spolia sends a login only over https to that site's own hosts and never logs or records it. A config with a password in it should be `chmod 600`.
+- **Album passwords** — `spolia follow --password` keeps the password with the link in the [state](docs/state.md), since every sync needs it. Spolia makes a new state file readable by you alone; `chmod 600` one that an older version made.
 - **Browser cookies** — `--cookies` / `cookies:` files carry your logged-in sessions (Instagram needs one). Spolia sends each site only the cookies for its own domain, and never logs or records them. Treat the file like a password: `chmod 600`, and export a fresh one rather than keeping old sessions around.
 
 ### Best practices
@@ -15,7 +16,7 @@ Spolia handles credentials in one place:
 
 ## AI apps
 
-`spolia mcp` lets an AI app start downloads. Names and texts from the sites reach that AI and may try to steer it, so the server takes only links of supported sites, never replaces or deletes a file, refuses file downloads from local addresses (unless a proxy is set), and offers no tool for passwords, cookies, folders or the config. Known secrets are removed from its answers. See [docs/mcp.md](docs/mcp.md).
+`spolia mcp` lets an AI app start downloads. Names and texts from the sites reach that AI and may try to steer it, so the server takes only links of supported sites, never replaces or deletes a file, never fetches from local addresses, redirects included (behind a proxy it can judge only the name), and offers no tool for passwords, cookies, folders or the config. Changing the follow list is off until `mcp.allow` in the config names `follow`, and then takes a preview first. Known secrets, and parts of links that could be one, are removed from its answers. See [docs/mcp.md](docs/mcp.md).
 
 ## Network
 
