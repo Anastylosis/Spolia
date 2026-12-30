@@ -74,7 +74,7 @@ func missingFilter(ctx context.Context, src string, lc config.LibraryConfig, per
 			}
 		}
 		if n == 0 {
-			return nil, fmt.Errorf("no %s entry has the performer %q", library.Describe(src), performer)
+			return nil, fmt.Errorf("no %s entry has the performer %q; check the spelling, or leave the performer out", library.Describe(src), performer)
 		}
 	}
 	_, _ = fmt.Fprintf(stderr, "%s: %d entries.\n", library.Describe(src), len(entries))
@@ -93,7 +93,7 @@ func missingFilter(ctx context.Context, src string, lc config.LibraryConfig, per
 			switch m.Verdict {
 			case library.Have:
 				fr.Owned++
-				fr.OwnedFiles = append(fr.OwnedFiles, f)
+				fr.OwnedFiles = append(fr.OwnedFiles, run.Judged{File: f, Like: m.Entry.Name(), How: m.How})
 			case library.Maybe:
 				fr.Maybe = append(fr.Maybe, run.Judged{File: f, Like: m.Entry.Name(), How: m.How})
 				if fetchMaybe {

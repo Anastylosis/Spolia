@@ -81,6 +81,28 @@ func Complete(dest string, file site.File) (int64, bool) {
 	return info.Size(), true
 }
 
+// Found is what a download with KeepExisting would meet at a file's place.
+type Found struct {
+	Complete bool
+	Taken    bool  // something else is there, so the file would fail
+	Started  int64 // bytes an unfinished download left, which are not fetched again
+}
+
+// Look finds out without changing anything.
+func Look(dest string, file site.File) Found {
+	if _, ok := Complete(dest, file); ok {
+		return Found{Complete: true}
+	}
+	part := dest + ownPartSuffix
+	if keep(dest, part) != nil {
+		return Found{Taken: true}
+	}
+	if info, err := os.Lstat(part); err == nil {
+		return Found{Started: info.Size()}
+	}
+	return Found{}
+}
+
 const (
 	partSuffix = ".part"
 	// ownPartSuffix is used with KeepExisting, where a .part file could be

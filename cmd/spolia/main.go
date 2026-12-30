@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -330,6 +331,19 @@ func newSelect(dash, since, until string, types []string) (run.Select, error) {
 	return sel, nil
 }
 
+// checkQuality reads the choice of a rendition, which handlers take as it is.
+func checkQuality(v string) (string, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || v == "best" || v == "smallest" {
+		return v, nil
+	}
+	v = strings.TrimSuffix(v, "p")
+	if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 99999 {
+		return "", fmt.Errorf("takes best, smallest or a height such as 720, not %.50q", v)
+	}
+	return v, nil
+}
+
 // filterKey names every option that changes which files a run fetches.
 func filterKey(cmd *cobra.Command) string {
 	var parts []string
@@ -483,6 +497,9 @@ func readLinks(cmd *cobra.Command, args []string, stdin io.Reader, cookieFiles [
 		return nil, err
 	}
 	quality, _ := cmd.Flags().GetString("quality")
+	if quality, err = checkQuality(quality); err != nil {
+		return nil, fmt.Errorf("--quality %w", err)
+	}
 	var types []string
 	for _, t := range mustStrings(cmd, "type") {
 		types = append(types, strings.ToLower(strings.TrimSpace(t)))

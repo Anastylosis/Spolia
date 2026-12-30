@@ -32,19 +32,19 @@ func TypeOf(name string) string {
 	}
 }
 
-func (s Select) Keep(f site.File) bool {
+func (s Select) Keep(f site.File) bool { return s.why(f) == "" }
+
+// why is the reason to leave a file out, or "".
+func (s Select) why(f site.File) string {
 	if len(s.Types) > 0 && !s.Types[TypeOf(f.Name)] {
-		return false
+		return OtherType
 	}
 	if f.Post == nil || f.Post.Date.IsZero() {
-		return true
+		return ""
 	}
 	d := f.Post.Date
-	if !s.Since.IsZero() && d.Before(s.Since) {
-		return false
+	if !s.Since.IsZero() && d.Before(s.Since) || !s.Until.IsZero() && !d.Before(s.Until) {
+		return OutsideDates
 	}
-	if !s.Until.IsZero() && !d.Before(s.Until) {
-		return false
-	}
-	return true
+	return ""
 }

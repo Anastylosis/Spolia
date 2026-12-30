@@ -248,3 +248,27 @@ func TestPostLinksKeepWhatIsThere(t *testing.T) {
 	}
 	wantFile(t, notes, "https://x/p/2\nhttps://x/p/1\nnotes\n")
 }
+
+func TestLookSaysWhatADownloadWouldMeet(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	started := filepath.Join(dir, "started")
+	write("started.spolia-part", "ab")
+	for p, want := range map[string]Found{
+		write("whole", "abcd"):     {Complete: true},
+		write("other", "abc"):      {Taken: true},
+		started:                    {Started: 2},
+		filepath.Join(dir, "none"): {},
+		dir:                        {Taken: true},
+	} {
+		if got := Look(p, site.File{Size: 4}); got != want {
+			t.Errorf("%s: %+v, want %+v", p, got, want)
+		}
+	}
+}

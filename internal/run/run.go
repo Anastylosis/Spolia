@@ -60,6 +60,8 @@ type LinkResult struct {
 	NotFoundSince time.Time
 	Owned         int // in the library already (Filter)
 	Maybe         []Judged
+	// LeftOut names every listed file that is not in Files, and why.
+	LeftOut []LeftOut
 
 	engine.Result
 
@@ -69,6 +71,22 @@ type LinkResult struct {
 	// StateErr is the first error writing the state; downloads still count.
 	StateErr error
 	stateMu  sync.Mutex
+}
+
+// Why a file was left out.
+const (
+	OtherType      = "other_type"
+	OutsideDates   = "outside_dates"
+	FetchedBefore  = "fetched_before"
+	InEarlierLink  = "in_an_earlier_link"
+	InLibrary      = "in_the_library"
+	MaybeInLibrary = "maybe_in_the_library"
+)
+
+type LeftOut struct {
+	Name string
+	Why  string
+	Like string // the library entry it matches or resembles
 }
 
 func (r *LinkResult) setStateErr(err error) {
@@ -93,15 +111,15 @@ type Filter func(ctx context.Context, siteName string, album *site.Album) (Filte
 
 type FilterResult struct {
 	Album      *site.Album // what is left to fetch
-	OwnedFiles []site.File
+	OwnedFiles []Judged
 	Owned      int
 	Maybe      []Judged // possibly owned; fetched only if still in Album
 }
 
-// Judged is a file that resembles a library entry.
+// Judged is a file that matches or resembles a library entry.
 type Judged struct {
 	File site.File
-	Like string // the library entry it resembles
+	Like string // the library entry
 	How  string
 }
 
@@ -329,14 +347,19 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, album *
 
 	listed := postIDs(album)
 	files := album.Files[:0:0]
+	leave := func(f site.File, why, like string) { res.LeftOut = append(res.LeftOut, LeftOut{f.Name, why, like}) }
 	for _, f := range album.Files {
+		why := r.Select.why(f)
 		switch {
-		case !r.Select.Keep(f):
+		case why != "":
 			res.Excluded++
+			leave(f, why, "")
 		case r.New && r.State.Fetched(res.Site, f.ID):
 			res.Before++
+			leave(f, FetchedBefore, "")
 		case !seen.add(res.Site, f.ID):
 			res.Duplicates++
+			leave(f, InEarlierLink, "")
 		default:
 			files = append(files, f)
 		}
@@ -351,9 +374,19 @@ func (r *Runner) link(ctx context.Context, s site.Site, res *LinkResult, album *
 			return
 		}
 		album, res.Owned, res.Maybe = fr.Album, fr.Owned, fr.Maybe
-		if !r.DryRun {
-			for _, f := range fr.OwnedFiles {
-				r.record(res, album, f, "", state.Owned)
+		for _, j := range fr.OwnedFiles {
+			leave(j.File, InLibrary, j.Like)
+			if !r.DryRun {
+				r.record(res, album, j.File, "", state.Owned)
+			}
+		}
+		kept := make(map[string]bool, len(album.Files))
+		for _, f := range album.Files {
+			kept[f.ID] = true
+		}
+		for _, j := range fr.Maybe {
+			if !kept[j.File.ID] {
+				leave(j.File, MaybeInLibrary, j.Like)
 			}
 		}
 	}
