@@ -14,7 +14,7 @@ var (
 	// hiddenRunes change what a person sees without being seen: controls, marks
 	// that turn the direction of text, characters without width, and tags.
 	// Joiners stay, since some scripts and emoji need them.
-	hiddenRunes = regexp.MustCompile(`[\x{00}-\x{1F}\x{7F}-\x{9F}\x{AD}\x{061C}\x{200B}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2060}-\x{206F}\x{3164}\x{FEFF}\x{E0000}-\x{E01EF}]`)
+	hiddenRunes = regexp.MustCompile(`[\x{00}-\x{1F}\x{7F}-\x{9F}\x{AD}\x{034F}\x{061C}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180E}\x{200B}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2060}-\x{206F}\x{2800}\x{3164}\x{FEFF}\x{FFA0}\x{FFF9}-\x{FFFB}\x{1D173}-\x{1D17A}\x{E0000}-\x{E0FFF}]`)
 )
 
 // text is s without secrets, signed links' tokens and the person's home

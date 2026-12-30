@@ -150,6 +150,18 @@ func TestMCPFollowWithoutItsGroup(t *testing.T) {
 	}
 }
 
+func TestMCPHiddenCharacters(t *testing.T) {
+	m := &mcpServer{}
+	for in, want := range map[string]string{
+		"a\u115fb\u2800\uffa0\U000E0101": "a[U+115F]b[U+2800][U+FFA0][U+E0101]",
+		"❤️ 👩\u200d💻 日本\n":               "❤️ 👩\u200d💻 日本 ",
+	} {
+		if got := m.clean(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
 func TestMCPFollowPreviewGoesOff(t *testing.T) {
 	lab := newMCPLab(t, allowFollow)
 	one := func(name string) string {
