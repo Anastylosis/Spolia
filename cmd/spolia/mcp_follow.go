@@ -69,6 +69,7 @@ type followPreview struct {
 }
 
 type keptFollow struct {
+	n       int
 	id      string
 	made    time.Time
 	changes []followChange
@@ -157,7 +158,8 @@ func (m *mcpServer) followingCommand() string {
 func (m *mcpServer) keepFollow(changes []followChange) string {
 	m.previewMu.Lock()
 	defer m.previewMu.Unlock()
-	m.followed = &keptFollow{id: rand.Text(), made: m.now(), changes: slices.Clone(changes)}
+	m.previewed++
+	m.followed = &keptFollow{n: m.previewed, id: rand.Text(), made: m.now(), changes: slices.Clone(changes)}
 	return m.followed.id
 }
 
@@ -422,11 +424,11 @@ func (m *mcpServer) claimFollow(in changeArgs) ([]followChange, *keptFollow, err
 }
 
 // giveBack returns a preview that nothing was done with, unless a newer one
-// was made meanwhile.
+// was made meanwhile, used or not.
 func (m *mcpServer) giveBack(kept *keptFollow) {
 	m.previewMu.Lock()
 	defer m.previewMu.Unlock()
-	if m.followed == nil {
+	if m.previewed == kept.n {
 		m.followed = kept
 	}
 }

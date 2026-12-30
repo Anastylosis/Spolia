@@ -190,6 +190,7 @@ type mcpServer struct {
 
 	previewMu sync.Mutex
 	followed  *keptFollow // the newest preview of the follow list
+	previewed int         // how many there were
 	now       func() time.Time
 
 	hideMu sync.RWMutex

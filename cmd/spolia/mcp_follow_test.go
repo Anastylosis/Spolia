@@ -173,7 +173,18 @@ func TestMCPFollowPreviewGoesOff(t *testing.T) {
 		t.Error("a preview that nothing was done with is gone")
 	}
 
-	// So does one that cannot be opened.
+	// Not once there was a newer one, even if that is used up.
+	_, first, err := lab.m.claimFollow(changeArgs{PreviewID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := lab.m.claimFollow(changeArgs{PreviewID: one("posts")}); err != nil {
+		t.Fatal(err)
+	}
+	lab.m.giveBack(first)
+	lab.wantCode(t, "no_preview", toolChangeFollow, args{"preview_id": id})
+
+	// A state that cannot be opened leaves it, too.
 	id = one("ok")
 	if err := os.WriteFile(lab.state, []byte(strings.Repeat("not a database ", 100)), 0o600); err != nil {
 		t.Fatal(err)
