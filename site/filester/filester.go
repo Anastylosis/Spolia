@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	neturl "net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -26,6 +29,13 @@ const (
 	userAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
+// hosts serve the same files; the first is the main one.
+var hosts = []string{"filester.me", "filester.sh", "filester.si", "filester.gg"}
+
+// hostWait is how long one host may take to hand out a download link before
+// the next is asked.
+var hostWait = 20 * time.Second
+
 // albumPattern matches a folder (/f/) or a single file (/d/) on any of
 // filester's domains.
 var albumPattern = regexp.MustCompile(`^(?:(?i:https?)://)?(?:www\.)?(filester\.(?:me|sh|si|gg))/([fd])/([a-zA-Z0-9_-]+)`)
@@ -37,6 +47,11 @@ type Filester struct {
 	BaseURL    string
 	CDNURL     string
 	delay      time.Duration
+
+	mu sync.Mutex
+	// answered is the host that last handed out a link, so that a dead one is
+	// not waited for with every file.
+	answered string
 }
 
 func (f *Filester) Name() string { return "filester" }
@@ -319,35 +334,88 @@ func extractSlug(s string) string {
 	return m[1]
 }
 
+// DownloadRequest asks for a link, starting with the host the file was listed
+// on. Another is asked only when one does not answer properly: a missing file
+// or a rate limit is the same on all of them.
 func (f *Filester) DownloadRequest(ctx context.Context, file site.File) (*site.DownloadRequest, error) {
+	if f.BaseURL != "" {
+		req, _, err := f.requestFrom(ctx, f.BaseURL, file)
+		return req, err
+	}
+	var first error
+	for _, host := range f.hostsFor(file) {
+		hctx, cancel := context.WithTimeout(ctx, hostWait)
+		req, final, err := f.requestFrom(hctx, "https://"+host, file)
+		cancel()
+		if err == nil {
+			f.mu.Lock()
+			f.answered = host
+			f.mu.Unlock()
+			return req, nil
+		}
+		if final || ctx.Err() != nil {
+			return nil, err
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			// The engine takes a deadline for the end of the run, but it
+			// tries again after a network error.
+			err = &neturl.Error{Op: "Post", URL: "https://" + host, Err: fmt.Errorf("no answer within %s", hostWait)}
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return nil, fmt.Errorf("%w (no other Filester domain worked either)", first)
+}
+
+// hostsFor is every host in the order to ask: the one that answered last, the
+// file's own, then the rest.
+func (f *Filester) hostsFor(file site.File) []string {
+	f.mu.Lock()
+	order := []string{f.answered}
+	f.mu.Unlock()
+	if m := albumPattern.FindStringSubmatch(file.URL); m != nil {
+		order = append(order, m[1])
+	}
+	var out []string
+	for _, h := range append(order, hosts...) {
+		if h != "" && !slices.Contains(out, h) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// requestFrom asks one host for a link. final says that no other host would
+// answer differently.
+func (f *Filester) requestFrom(ctx context.Context, baseURL string, file site.File) (dl *site.DownloadRequest, final bool, err error) {
 	body, err := json.Marshal(map[string]string{"file_slug": file.ID})
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 
-	apiURL := f.baseURL() + "/v2/api/public/download"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/v2/api/public/download", bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Referer", f.baseURL()+"/")
+	req.Header.Set("Referer", baseURL+"/")
 
 	resp, err := f.httpClient().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, fmt.Errorf("filester: %w", site.ErrRateLimited)
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("filester: %w: %s", site.ErrNotFound, file.ID)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("filester: download API returned %d for %s", resp.StatusCode, file.ID)
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusTooManyRequests:
+		return nil, true, fmt.Errorf("filester: %w", site.ErrRateLimited)
+	case http.StatusNotFound:
+		return nil, true, fmt.Errorf("filester: %w: %s", site.ErrNotFound, file.ID)
+	default:
+		return nil, false, fmt.Errorf("filester: download API returned %d for %s", resp.StatusCode, file.ID)
 	}
 
 	var tok struct {
@@ -357,10 +425,10 @@ func (f *Filester) DownloadRequest(ctx context.Context, file site.File) (*site.D
 		Server  string `json:"server"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&tok); err != nil {
-		return nil, fmt.Errorf("filester: decode download response: %w", err)
+		return nil, false, fmt.Errorf("filester: decode download response: %w", err)
 	}
 	if !tok.Success || tok.File == "" || tok.Token == "" {
-		return nil, fmt.Errorf("filester: failed to get download URL for %s", file.ID)
+		return nil, true, fmt.Errorf("filester: failed to get download URL for %s", file.ID)
 	}
 
 	server := strings.TrimRight(tok.Server, "/")
@@ -372,9 +440,9 @@ func (f *Filester) DownloadRequest(ctx context.Context, file site.File) (*site.D
 		URL: server + "/v2/" + neturl.PathEscape(tok.File) + "?token=" + neturl.QueryEscape(tok.Token) + "&download=true",
 		Headers: http.Header{
 			"User-Agent": {userAgent},
-			"Referer":    {f.baseURL() + "/"},
+			"Referer":    {baseURL + "/"},
 		},
-	}, nil
+	}, false, nil
 }
 
 func (f *Filester) Limits() site.Limits {
@@ -386,13 +454,6 @@ func (f *Filester) httpClient() *http.Client {
 		return f.HTTPClient
 	}
 	return http.DefaultClient
-}
-
-func (f *Filester) baseURL() string {
-	if f.BaseURL != "" {
-		return f.BaseURL
-	}
-	return defaultBaseURL
 }
 
 func (f *Filester) baseURLForHost(host string) string {

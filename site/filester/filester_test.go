@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 
+	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/site"
 	"github.com/Anastylosis/Spolia/site/sitetest"
 )
@@ -486,3 +488,94 @@ func TestResolve_FileNotFound(t *testing.T) {
 		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestDownloadRequest_OtherHosts(t *testing.T) {
+	const good = `{"success":true,"file":"f","token":"t","server":"https://cdn.test"}`
+	file := site.File{ID: "x", URL: "https://filester.si/d/x"}
+	for name, tt := range map[string]struct {
+		status map[string]int // 0 is a host that cannot be reached
+		body   string
+		asked  string
+		want   error
+		ok     bool
+	}{
+		"the link's own host":  {map[string]int{"filester.si": 200}, good, "si", nil, true},
+		"the next that works":  {map[string]int{"filester.me": 503, "filester.sh": 200}, good, "si me sh", nil, true},
+		"none":                 {nil, good, "si me sh gg", errDown, false},
+		"a missing file":       {map[string]int{"filester.si": 404}, good, "si", site.ErrNotFound, false},
+		"a rate limit":         {map[string]int{"filester.si": 429}, good, "si", site.ErrRateLimited, false},
+		"a refusal":            {map[string]int{"filester.si": 200}, `{"success":false}`, "si", nil, false},
+		"a page of a provider": {map[string]int{"filester.si": 200, "filester.me": 200, "filester.sh": 200, "filester.gg": 200}, "<html>blocked", "si me sh gg", nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var asked []string
+			f := &Filester{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				asked = append(asked, strings.TrimPrefix(r.URL.Host, "filester."))
+				code := tt.status[r.URL.Host]
+				if code == 0 {
+					return nil, errDown
+				}
+				return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(tt.body)), Header: http.Header{}, Request: r}, nil
+			})}}
+			req, err := f.DownloadRequest(context.Background(), file)
+			if (err == nil) != tt.ok || tt.want != nil && !errors.Is(err, tt.want) {
+				t.Errorf("error: %v", err)
+			}
+			if got := strings.Join(asked, " "); got != tt.asked {
+				t.Errorf("asked %q, want %q", got, tt.asked)
+			}
+			if !tt.ok {
+				return
+			}
+			last := asked[len(asked)-1]
+			if got := req.Headers.Get("Referer"); got != "https://filester."+last+"/" {
+				t.Errorf("Referer = %q", got)
+			}
+			// The next file goes straight to the host that worked.
+			asked = nil
+			if _, err := f.DownloadRequest(context.Background(), file); err != nil || strings.Join(asked, " ") != last {
+				t.Errorf("then asked %q, %v", asked, err)
+			}
+		})
+	}
+}
+
+func TestDownloadRequest_CancelledAsksNoOther(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	n := 0
+	f := &Filester{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		n++
+		cancel()
+		return nil, r.Context().Err()
+	})}}
+	if _, err := f.DownloadRequest(ctx, site.File{ID: "x"}); !errors.Is(err, context.Canceled) || n != 1 {
+		t.Errorf("%v after %d requests", err, n)
+	}
+}
+
+func TestDownloadRequest_SilentHosts(t *testing.T) {
+	defer func(d time.Duration) { hostWait = d }(hostWait)
+	hostWait = 10 * time.Millisecond
+	f := &Filester{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	})}}
+	_, err := f.DownloadRequest(context.Background(), site.File{ID: "x"})
+	if !engine.IsRetryable(err) {
+		t.Errorf("the engine would not try this again: %v", err)
+	}
+}
+
+func TestHostsAreAllMatched(t *testing.T) {
+	for _, h := range hosts {
+		if !(&Filester{}).Match("https://" + h + "/f/abc") {
+			t.Error(h)
+		}
+	}
+}
+
+var errDown = errors.New("cannot be reached")
