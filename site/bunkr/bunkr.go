@@ -4,13 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	stdhtml "html"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -21,7 +25,8 @@ import (
 const (
 	defaultBaseURL   = "https://bunkr.cr"
 	defaultBridgeURL = "https://dl.bunkr.cr/api/_001_v2"
-	defaultSignURL   = "https://glb-apisign.cdn.cr/sign"
+	downloadPageURL  = "https://dl.bunkr.cr/file/"
+	defaultSignURL   = "https://sign-1sze5u7f.cdn.cr/sign"
 	userAgent        = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 )
 
@@ -31,12 +36,22 @@ var (
 	idPattern           = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 	albumFilesPattern   = regexp.MustCompile(`(?s)window\.albumFiles\s*=\s*(\[.*?\]);`)
 	albumFileObjPattern = regexp.MustCompile(`(?s)\{(.*?)\}`)
-	fileIDPatterns      = []*regexp.Regexp{
+	// The signer moves now and then; a file's download page names the current one.
+	signURLPattern = regexp.MustCompile(`["'](https://[a-z0-9-]+\.cdn\.cr/sign)["']`)
+	fileIDPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`data-file-id\s*=\s*["']?(\d+)["']?`),
 		regexp.MustCompile(`data-id\s*=\s*["']?(\d+)["']?`),
 		regexp.MustCompile(`/file/(\d+)`),
 	}
 )
+
+// hosts serve the same pages; the first is the main one. Others called bunkr.*
+// can belong to anybody, so a link's own host is not asked unless it is here.
+var hosts = []string{"bunkr.cr", "bunkr.si", "bunkr.ac", "bunkr.fi", "bunkr.sk", "bunkr.ws"}
+
+// hostWait is how long one host may take to serve a page before the next is
+// asked.
+var hostWait = 20 * time.Second
 
 func init() { site.Register(&Bunkr{}) }
 
@@ -45,6 +60,10 @@ type Bunkr struct {
 	BaseURL    string
 	BridgeURL  string
 	SignURL    string
+
+	mu     sync.Mutex
+	signer string // the signer read from a download page
+	host   string // the host that last served a page
 }
 
 func (b *Bunkr) Name() string { return "bunkr" }
@@ -67,36 +86,9 @@ func (b *Bunkr) Resolve(ctx context.Context, rawURL string, _ site.Options) (*si
 }
 
 func (b *Bunkr) resolveAlbum(ctx context.Context, id string) (*site.Album, error) {
-	pageURL := b.albumURL(id)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
+	doc, err := b.page(ctx, "/a/"+id+"?advanced=1")
 	if err != nil {
 		return nil, err
-	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Referer", b.baseURL()+"/")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-
-	resp, err := b.httpClient().Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		return nil, fmt.Errorf("bunkr: %w: album %s", site.ErrNotFound, id)
-	case http.StatusTooManyRequests:
-		return nil, fmt.Errorf("bunkr: %w", site.ErrRateLimited)
-	default:
-		if resp.StatusCode >= 400 {
-			return nil, fmt.Errorf("bunkr: unexpected album status %d", resp.StatusCode)
-		}
-	}
-
-	doc, err := goquery.NewDocumentFromReader(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("bunkr: parse HTML: %w", err)
 	}
 
 	files := extractAlbumFiles(doc)
@@ -117,36 +109,91 @@ func (b *Bunkr) resolveAlbum(ctx context.Context, id string) (*site.Album, error
 	return album, nil
 }
 
-func (b *Bunkr) resolveFile(ctx context.Context, kind, slug string) (*site.Album, error) {
-	pageURL := b.baseURL() + "/" + kind + "/" + slug
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
+// page reads a page of the site. Another host is asked only when one does not
+// answer properly: a missing page or a rate limit is the same on all of them.
+func (b *Bunkr) page(ctx context.Context, path string) (*goquery.Document, error) {
+	if b.BaseURL != "" {
+		doc, _, err := b.pageFrom(ctx, b.baseURL(), path)
+		return doc, err
+	}
+	b.mu.Lock()
+	order := []string{b.host}
+	b.mu.Unlock()
+	var asked []string
+	var first error
+	for _, host := range append(order, hosts...) {
+		if host == "" || slices.Contains(asked, host) {
+			continue
+		}
+		asked = append(asked, host)
+		hctx, cancel := context.WithTimeout(ctx, hostWait)
+		doc, final, err := b.pageFrom(hctx, "https://"+host, path)
+		cancel()
+		if err == nil {
+			b.mu.Lock()
+			b.host = host
+			b.mu.Unlock()
+			return doc, nil
+		}
+		if final || ctx.Err() != nil {
+			return nil, err
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			// A deadline would look like the end of the run; a network error
+			// can be tried again.
+			err = &url.Error{Op: "Get", URL: "https://" + host, Err: fmt.Errorf("no answer within %s", hostWait)}
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return nil, fmt.Errorf("%w (no other Bunkr domain worked either)", first)
+}
+
+// pageFrom reads a page from one host. final says that no other host would
+// answer differently.
+func (b *Bunkr) pageFrom(ctx context.Context, baseURL, path string) (doc *goquery.Document, final bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+path, nil)
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Referer", b.baseURL()+"/")
+	req.Header.Set("Referer", baseURL+"/")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 
 	resp, err := b.httpClient().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	// A domain that was given up can lead anywhere.
+	if at := resp.Request.URL.Hostname(); at != req.URL.Hostname() && !slices.Contains(hosts, at) {
+		return nil, false, fmt.Errorf("bunkr: %s leads to another site, %s", req.URL.Hostname(), at)
+	}
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return nil, fmt.Errorf("bunkr: %w: file %s", site.ErrNotFound, slug)
+		return nil, true, fmt.Errorf("bunkr: %w: %s", site.ErrNotFound, path)
 	case http.StatusTooManyRequests:
-		return nil, fmt.Errorf("bunkr: %w", site.ErrRateLimited)
+		return nil, true, fmt.Errorf("bunkr: %w", site.ErrRateLimited)
 	default:
 		if resp.StatusCode >= 400 {
-			return nil, fmt.Errorf("bunkr: unexpected file status %d", resp.StatusCode)
+			return nil, false, fmt.Errorf("bunkr: unexpected status %d for %s", resp.StatusCode, path)
 		}
 	}
-
-	doc, err := goquery.NewDocumentFromReader(resp.Body)
+	doc, err = goquery.NewDocumentFromReader(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("bunkr: parse file HTML: %w", err)
+		return nil, false, fmt.Errorf("bunkr: read page: %w", err)
+	}
+	return doc, false, nil
+}
+
+func (b *Bunkr) resolveFile(ctx context.Context, kind, slug string) (*site.Album, error) {
+	pageURL := b.baseURL() + "/" + kind + "/" + slug
+	doc, err := b.page(ctx, "/"+kind+"/"+slug)
+	if err != nil {
+		return nil, err
 	}
 
 	html, err := doc.Html()
@@ -314,7 +361,7 @@ func (b *Bunkr) DownloadRequest(ctx context.Context, file site.File) (*site.Down
 		rawURL.RawQuery = q.Encode()
 	}
 
-	signedURL, err := b.sign(ctx, rawURL)
+	signedURL, err := b.signFile(ctx, rawURL, file.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +394,7 @@ func (b *Bunkr) bridge(ctx context.Context, id string) (*bridgeResponse, error) 
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Origin", "https://dl.bunkr.cr")
-	req.Header.Set("Referer", "https://dl.bunkr.cr/file/"+id)
+	req.Header.Set("Referer", downloadPageURL+id)
 
 	resp, err := b.httpClient().Do(req)
 	if err != nil {
@@ -389,13 +436,63 @@ func (r *bridgeResponse) mediaURL() (*url.URL, error) {
 	return url.Parse(base + path)
 }
 
-func (b *Bunkr) sign(ctx context.Context, mediaURL *url.URL) (string, error) {
-	signURL, err := url.Parse(b.signURL())
+// signFile signs a link. When the signer does not, it may have moved, so the
+// file's download page is asked for the current one.
+func (b *Bunkr) signFile(ctx context.Context, mediaURL *url.URL, id string) (string, error) {
+	at := b.signURL()
+	signed, err := b.sign(ctx, at, mediaURL)
+	if err == nil || b.SignURL != "" || errors.Is(err, site.ErrRateLimited) || ctx.Err() != nil {
+		return signed, err
+	}
+	now, findErr := b.findSigner(ctx, id)
+	if findErr != nil {
+		return "", fmt.Errorf("%w (and looking for a new signer: %w)", err, findErr)
+	}
+	if now == at {
+		return "", err
+	}
+	if signed, err = b.sign(ctx, now, mediaURL); err != nil {
+		return "", err
+	}
+	b.mu.Lock()
+	b.signer = now
+	b.mu.Unlock()
+	return signed, nil
+}
+
+func (b *Bunkr) findSigner(ctx context.Context, id string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadPageURL+id, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Referer", b.baseURL()+"/")
+	resp, err := b.httpClient().Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("the download page returned %d", resp.StatusCode)
+	}
+	page, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return "", err
+	}
+	m := signURLPattern.FindSubmatch(page)
+	if m == nil {
+		return "", errors.New("the download page names none")
+	}
+	return string(m[1]), nil
+}
+
+func (b *Bunkr) sign(ctx context.Context, signer string, mediaURL *url.URL) (string, error) {
+	signURL, err := url.Parse(signer)
 	if err != nil {
 		return "", err
 	}
 	q := signURL.Query()
-	q.Set("path", mediaURL.EscapedPath())
+	q.Set("path", mediaURL.Path) // decoded, as the site's own page sends it
 	signURL.RawQuery = q.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, signURL.String(), nil)
@@ -471,15 +568,12 @@ func (b *Bunkr) signURL() string {
 	if b.SignURL != "" {
 		return b.SignURL
 	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.signer != "" {
+		return b.signer
+	}
 	return defaultSignURL
-}
-
-func (b *Bunkr) albumURL(id string) string {
-	u, _ := url.Parse(b.baseURL() + "/a/" + id)
-	q := u.Query()
-	q.Set("advanced", "1")
-	u.RawQuery = q.Encode()
-	return u.String()
 }
 
 func parseBunkrURL(rawURL string) (string, string, error) {

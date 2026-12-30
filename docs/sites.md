@@ -34,7 +34,8 @@ https://bunkr.cr/f/<id>
 Notes:
 
 - Resolves public albums and single files.
-- Uses Bunkr signing/bridge APIs for short-lived media URLs.
+- Uses Bunkr signing/bridge APIs for short-lived media URLs. If the signing server moves, Spolia reads the new address from Bunkr's download page.
+- Reads pages from `bunkr.cr`, and from `bunkr.si`, `.ac`, `.fi`, `.sk` or `.ws` if that does not answer, whatever Bunkr domain the link names. Downloads need `dl.bunkr.cr`, which has no other domain.
 - Default concurrency and request delays are conservative because generated links and CDN behavior can change quickly.
 
 ## CoomerFans

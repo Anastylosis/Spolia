@@ -3,11 +3,17 @@ package bunkr
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/site"
 	"github.com/Anastylosis/Spolia/site/sitetest"
 )
@@ -312,3 +318,147 @@ func bunkrAPIServer(t *testing.T) *httptest.Server {
 		}
 	}))
 }
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestDownloadRequest_SignerMoved(t *testing.T) {
+	const moved = "sign-new.cdn.cr"
+	old := strings.TrimSuffix(strings.TrimPrefix(defaultSignURL, "https://"), "/sign")
+	for name, tt := range map[string]struct {
+		page   string
+		status int // of the old signer
+		asked  string
+		ok     bool
+	}{
+		"to a new host":   {"const S = 'https://" + moved + "/sign';", 403, "dl.bunkr.cr " + old + " dl.bunkr.cr " + moved, true},
+		"not at all":      {`var s = "` + defaultSignURL + `";`, 403, "dl.bunkr.cr " + old + " dl.bunkr.cr", false},
+		"to another site": {"const S = 'https://evil.test/sign'; 'https://evil.test/a.cdn.cr/sign'", 403, "dl.bunkr.cr " + old + " dl.bunkr.cr", false},
+		"a rate limit":    {"const S = 'https://" + moved + "/sign';", 429, "dl.bunkr.cr " + old, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var asked []string
+			b := &Bunkr{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				asked = append(asked, r.URL.Host)
+				code, body := 200, tt.page
+				switch {
+				case r.Method == http.MethodPost:
+					body = `{"mediafiles":"https://media.cdn.cr","path":"/storage/v.mp4"}`
+				case r.URL.Host == moved:
+					body = `{"token":"t","ex":1}`
+				case r.URL.Host == old:
+					code, body = tt.status, ""
+				}
+				return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
+			})}}
+			req, err := b.DownloadRequest(context.Background(), site.File{ID: "1"})
+			if got := strings.Join(asked, " "); got != tt.asked {
+				t.Errorf("asked %q, want %q", got, tt.asked)
+			}
+			if !tt.ok {
+				if err == nil {
+					t.Error("no error")
+				}
+				return
+			}
+			if err != nil || !strings.Contains(req.URL, "token=t") {
+				t.Fatalf("%v, %v", req, err)
+			}
+			// The next file goes straight to the new one.
+			asked = nil
+			if _, err := b.DownloadRequest(context.Background(), site.File{ID: "2"}); err != nil || strings.Join(asked, " ") != "dl.bunkr.cr "+moved {
+				t.Errorf("then asked %q, %v", asked, err)
+			}
+		})
+	}
+}
+
+func TestResolve_OtherHosts(t *testing.T) {
+	const page = `<h1>Clip</h1><a data-file-id="7"></a>`
+	defer func(d time.Duration) { hostWait = d }(hostWait)
+	hostWait = 20 * time.Millisecond
+	for name, tt := range map[string]struct {
+		answer map[string]string // by host; without one it cannot be reached
+		asked  string
+		want   error
+		ok     bool
+	}{
+		"the main one":        {map[string]string{"bunkr.cr": "200"}, "cr", nil, true},
+		"the next that works": {map[string]string{"bunkr.cr": "503", "bunkr.si": "silent", "bunkr.ac": "ads", "bunkr.fi": "200"}, "cr si ac ads fi", nil, true},
+		"a missing page":      {map[string]string{"bunkr.cr": "404"}, "cr", site.ErrNotFound, false},
+		"a rate limit":        {map[string]string{"bunkr.cr": "429"}, "cr", site.ErrRateLimited, false},
+		"none":                {nil, "cr si ac fi sk ws", errDown, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var asked []string
+			b := &Bunkr{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				asked = append(asked, strings.TrimSuffix(strings.TrimPrefix(r.URL.Host, "bunkr."), ".test"))
+				code, h := 200, http.Header{}
+				switch a := tt.answer[r.URL.Host]; {
+				case r.URL.Host == "ads.test":
+				case a == "silent":
+					<-r.Context().Done()
+					return nil, r.Context().Err()
+				case a == "ads":
+					code = http.StatusFound
+					h.Set("Location", "https://ads.test/")
+				case a == "":
+					return nil, errDown
+				default:
+					code, _ = strconv.Atoi(a)
+				}
+				return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(page)), Header: h, Request: r}, nil
+			})}}
+			// The link's own host is not one of ours, so it is never asked.
+			album, err := b.Resolve(context.Background(), "https://bunkr.zz/f/clip.mp4", site.Options{})
+			if got := strings.Join(asked, " "); got != tt.asked {
+				t.Errorf("asked %q, want %q", got, tt.asked)
+			}
+			if !tt.ok {
+				if !errors.Is(err, tt.want) {
+					t.Errorf("error: %v", err)
+				}
+				return
+			}
+			if err != nil || album.Files[0].ID != "7" || album.Files[0].URL != "https://bunkr.cr/f/clip.mp4" {
+				t.Fatalf("%+v, %v", album, err)
+			}
+			last := asked[len(asked)-1]
+			asked = nil
+			if _, err := b.Resolve(context.Background(), "https://bunkr.cr/f/clip.mp4", site.Options{}); err != nil || strings.Join(asked, " ") != last {
+				t.Errorf("then asked %q, %v", asked, err)
+			}
+		})
+	}
+}
+
+func TestResolve_SilentHostsCanBeTriedAgain(t *testing.T) {
+	defer func(d time.Duration) { hostWait = d }(hostWait)
+	hostWait = 5 * time.Millisecond
+	b := &Bunkr{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	})}}
+	if _, err := b.Resolve(context.Background(), "https://bunkr.cr/a/abc", site.Options{}); !engine.IsRetryable(err) {
+		t.Error(err)
+	}
+}
+
+func TestSignSendsThePlainPath(t *testing.T) {
+	var got string
+	b := &Bunkr{HTTPClient: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		got = r.URL.Query().Get("path")
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"token":"t","ex":1}`)), Header: http.Header{}, Request: r}, nil
+	})}}
+	u, err := url.Parse("https://media.cdn.cr/storage/Market%20Day%20%C3%A9.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := b.sign(context.Background(), defaultSignURL, u)
+	if err != nil || got != "/storage/Market Day é.mp4" || !strings.HasPrefix(signed, "https://media.cdn.cr/storage/Market%20Day%20%C3%A9.mp4?") {
+		t.Errorf("sent %q, got %q, %v", got, signed, err)
+	}
+}
+
+var errDown = errors.New("cannot be reached")
