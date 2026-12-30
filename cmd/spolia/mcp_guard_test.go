@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -102,7 +103,11 @@ func TestMCPProxyAddresses(t *testing.T) {
 	t.Setenv("HTTP_PROXY", "proxy.test")
 	t.Setenv("HTTPS_PROXY", "https://u:p@proxy.test")
 	t.Setenv("http_proxy", "socks5://127.0.0.1")
-	if got := fmt.Sprint(proxyAddresses()); got != "[proxy.test:80 proxy.test:443 127.0.0.1:1080]" {
+	want := "[proxy.test:80 proxy.test:443 127.0.0.1:1080]"
+	if runtime.GOOS == "windows" { // there http_proxy is HTTP_PROXY
+		want = "[127.0.0.1:1080 proxy.test:443 127.0.0.1:1080 proxy.test:443]"
+	}
+	if got := fmt.Sprint(proxyAddresses()); got != want {
 		t.Error(got)
 	}
 }
