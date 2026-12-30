@@ -33,6 +33,8 @@ func TestMatch(t *testing.T) {
 		{"https://filester.me/d/bY9qkd1", true},
 		{"https://filester.gg/d/caiy6rf", true},
 		{"https://filester.gg/f/abc123", true},
+		{"https://filester.sh/f/abc123", true},
+		{"https://filester.sh/d/abc123", true},
 		{"https://filester.me/x/abc123", false},
 		{"https://other.com/f/abc123", false},
 		{"not a url", false},

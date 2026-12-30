@@ -11,7 +11,7 @@ This page lists the URL patterns Spolia currently recognizes and the important b
 | Cyberdrop | `cyberdrop` | `/a/<id>`, `/f/<id>`, `/e/<id>` |
 | Cyberfile | `cyberfile` | `/folder/<id>`, `/<id>` |
 | Erome | `erome` | `/a/<id>`, `/<username>`, `/<username>?t=posts` or `?t=reposts`, on any language subdomain |
-| Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.si` and `filester.gg` |
+| Filester | `filester` | `/f/<slug>` folders and `/d/<slug>` files on `filester.me`, `filester.sh`, `filester.si` and `filester.gg` |
 | Gofile | `gofile` | `/d/<id>` |
 | GoonBox | `goonbox` | `/a/<id>`, `/img/<id>`, `/u/<username>` |
 | Instagram | `instagram` | `/<username>`, `/reel/<shortcode>` |
@@ -114,6 +114,7 @@ Example:
 
 ```text
 https://filester.me/f/<slug>
+https://filester.sh/f/<slug>
 https://filester.si/f/<slug>
 https://filester.gg/f/<slug>
 https://filester.me/d/<slug>
