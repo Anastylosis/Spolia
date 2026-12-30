@@ -374,7 +374,11 @@ func (m *mcpServer) changeFollow(ctx context.Context, _ *mcp.CallToolRequest, in
 			out.Notes = append(out.Notes, "to undo the unfollowing, call preview_follow_list with take_back")
 		}
 		if out.Counts["followed"] > 0 {
-			out.Notes = append(out.Notes, "nothing was fetched yet; preview_sync says what the next sync would fetch")
+			note := "nothing was fetched yet"
+			if !slices.Contains(m.disable, toolPreviewSync) {
+				note += "; " + toolPreviewSync + " says what the next sync would fetch"
+			}
+			out.Notes = append(out.Notes, note)
 		}
 		return out, nil
 	})

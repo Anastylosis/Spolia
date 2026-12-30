@@ -100,6 +100,22 @@ func TestMCPFollowList(t *testing.T) {
 	}
 }
 
+func TestMCPFollowNamesOnlyToolsThatAreThere(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		lab := newMCPLab(t, func(c *mcpConfig) {
+			allowFollow(c)
+			if off {
+				c.disable = []string{toolPreviewSync}
+			}
+		})
+		p := mcpInto[followPreview](t, lab, toolPreviewFollow, args{"follow": []string{mcpHost + "posts"}})
+		r := mcpInto[followResult](t, lab, toolChangeFollow, args{"preview_id": p.PreviewID})
+		if notes := strings.Join(r.Notes, " "); strings.Contains(notes, toolPreviewSync) == off || !strings.Contains(notes, "nothing was fetched") {
+			t.Errorf("disabled %v: %s", off, notes)
+		}
+	}
+}
+
 func TestMCPFollowWithoutItsGroup(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) { c.stateFlag = c.state })
 	lab.follows(t, mcpHost+"ok password=album-key", mcpHost+"bare?password=album-key")
