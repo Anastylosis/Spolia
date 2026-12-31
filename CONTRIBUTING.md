@@ -83,7 +83,7 @@ login works; `spolia doctor` calls it.
    password required).
 7. Add an integration test behind `//go:build integration` when a stable
    public sample exists.
-8. Add the site to [docs/sites.md](docs/sites.md) and to the table in the
+8. Add the site to [docs/sites.md](docs/sites.md) and to the list in the
    README.
 
 ### What Resolve returns

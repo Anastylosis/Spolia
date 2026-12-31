@@ -380,6 +380,7 @@ Spolia maps site handler errors into user-facing messages:
 | `album or file not found` | URL does not exist or parser found no files. | Check the URL in a browser. |
 | `authentication required` | Password, token, account, or premium access is needed. | Give the link a `password=` option or use `--password`, or configure site credentials. |
 | `rate limited by site` | Site throttled or blocked the current IP/session. | Wait, lower concurrency, increase delay, or use credentials. |
+| `no site handler matches this URL` | No handler knows this URL shape. | Check [sites.md](sites.md) for the supported ones. |
 | `site structure changed` | The handler could not parse the current HTML/API. | Run with `-d` and report the URL shape. |
 
 ## Development Commands
