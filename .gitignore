@@ -18,6 +18,8 @@ HANDOFF*.md
 *.json
 # Saved pages and API answers for handler tests
 !**/testdata/**
+# The Scoop manifest template
+!/packaging/scoop/*.json
 
 # Test binary, built with `go test -c`
 *.test
