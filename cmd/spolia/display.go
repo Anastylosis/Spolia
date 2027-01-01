@@ -14,6 +14,7 @@ import (
 	"github.com/Anastylosis/Spolia/engine"
 	"github.com/Anastylosis/Spolia/internal/run"
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/shared/bytesize"
 )
 
 // display reports a run to a person on stderr: a line per link and, on a
@@ -357,19 +358,9 @@ func plural(n int) string {
 }
 
 func formatSize(b int64) string {
-	const (
-		kB = 1024
-		mB = 1024 * kB
-		gB = 1024 * mB
-	)
-	switch {
-	case b >= gB:
-		return fmt.Sprintf("%.2f GB", float64(b)/float64(gB))
-	case b >= mB:
-		return fmt.Sprintf("%.2f MB", float64(b)/float64(mB))
-	case b >= kB:
-		return fmt.Sprintf("%.1f KB", float64(b)/float64(kB))
-	default:
-		return fmt.Sprintf("%d B", b)
+	decimals := 2
+	if b < 1<<20 {
+		decimals = 1
 	}
+	return bytesize.Decimals(b, decimals, bytesize.Short)
 }
