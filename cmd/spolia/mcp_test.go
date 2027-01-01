@@ -31,6 +31,8 @@ import (
 	"github.com/Anastylosis/Spolia/internal/state"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
+	"github.com/Anastylosis/shared/jobs"
+	"github.com/Anastylosis/shared/previews"
 )
 
 const (
@@ -209,7 +211,7 @@ func newMCPLab(t *testing.T, change func(*mcpConfig)) *mcpLab {
 		change(&cfg)
 	}
 	ctx := context.Background()
-	s, m, err := newMCPServer(ctx, cfg)
+	s, m, err := newMCPServer(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +223,7 @@ func newMCPLab(t *testing.T, change func(*mcpConfig)) *mcpLab {
 	if lab.s, err = mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = lab.s.Close(); m.close() })
+	t.Cleanup(func() { _ = lab.s.Close(); <-m.jobs.Close() })
 	return lab
 }
 
@@ -390,11 +392,11 @@ func TestMCPToolList(t *testing.T) {
 	if names, _ = mcpTools(t, lab); slices.Contains(names, toolChangeFollow) {
 		t.Error("the change is offered without its preview")
 	}
-	if _, _, err := newMCPServer(context.Background(), mcpConfig{cfg: &config.Config{}, disable: []string{"nope"}}); err == nil {
+	if _, _, err := newMCPServer(mcpConfig{cfg: &config.Config{}, disable: []string{"nope"}}); err == nil {
 		t.Error("an unknown tool in --disable must fail")
 	}
 	bad := &config.Config{MCP: config.MCPConfig{Allow: config.Names{"folow"}}}
-	if _, _, err := newMCPServer(context.Background(), mcpConfig{cfg: bad}); err == nil || !strings.Contains(err.Error(), "valid: follow") {
+	if _, _, err := newMCPServer(mcpConfig{cfg: bad}); err == nil || !strings.Contains(err.Error(), "valid: follow") {
 		t.Errorf("an unknown group: %v", err)
 	}
 }
@@ -447,7 +449,7 @@ func TestMCPDownload(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(lab.dir, "fakehost", "ok", "one.mp4")); err != nil || string(b) != "first" {
 		t.Errorf("%q %v", b, err)
 	}
-	if j = mcpInto[mcpJob](t, lab, toolDownload, links("ok")); j.Downloaded != 0 || j.Present != 2 || j.Job != "2" {
+	if j = mcpInto[mcpJob](t, lab, toolDownload, links("ok")); j.Downloaded != 0 || j.Present != 2 || !strings.HasSuffix(j.Job, "-2") {
 		t.Errorf("again %+v", j)
 	}
 	// The same choices as on the command line, and its state.
@@ -551,9 +553,9 @@ func TestMCPLongJob(t *testing.T) {
 
 func TestMCPStopLeavesAResumableFile(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) { c.wait = 300 * time.Millisecond })
-	mcpInto[mcpJob](t, lab, toolDownload, links("hold", "ok"))
+	id := mcpInto[mcpJob](t, lab, toolDownload, links("hold", "ok")).Job
 	lab.until(t, "half done", halfDone)
-	j := mcpInto[mcpJob](t, lab, toolStop, args{"job": "1"})
+	j := mcpInto[mcpJob](t, lab, toolStop, args{"job": id})
 	if j.State != "stopped" || len(j.Results) != 2 || j.Results[1].Status != "skipped" {
 		t.Errorf("%+v", j)
 	}
@@ -578,9 +580,50 @@ func TestMCPCancelledCallStopsItsJob(t *testing.T) {
 func TestMCPServerEndStopsTheJob(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) { c.wait = 200 * time.Millisecond })
 	mcpInto[mcpJob](t, lab, toolDownload, links("hold"))
-	lab.m.close()
-	if lab.m.jobs[0].running() {
-		t.Error("the job outlived the server")
+	select {
+	case <-lab.m.jobs.Close():
+	case <-time.After(10 * time.Second):
+		t.Fatal("the job outlived the server")
+	}
+	if j := mcpInto[mcpJob](t, lab, toolStatus, args{}); j.State != "stopped" {
+		t.Errorf("%+v", j)
+	}
+	if text, isError := lab.call(t, toolDownload, links("ok")); !isError {
+		t.Errorf("a download began after the end: %s", text)
+	}
+}
+
+// The app closes its side in the middle of a file: the job stops at once, and
+// what it has stays to go on from.
+func TestMCPClosingKeepsTheUnfinishedFile(t *testing.T) {
+	lab := newMCPLab(t, func(c *mcpConfig) { c.wait = 200 * time.Millisecond })
+	in, typed := io.Pipe()
+	ended := make(chan error, 1)
+	go func() { ended <- serveMCP(context.Background(), lab.server, lab.m, in, io.Discard) }()
+	mcpInto[mcpJob](t, lab, toolDownload, links("hold"))
+	lab.until(t, "half done", halfDone)
+	_ = typed.Close()
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(mcpStopWait):
+		t.Fatal("the server never ended")
+	}
+	if b, err := os.ReadFile(filepath.Join(lab.dir, "fakehost", "hold", "held.mp4.spolia-part")); err != nil || string(b) != "ho" {
+		t.Errorf("part %q %v", b, err)
+	}
+}
+
+func TestMCPJobThatPanics(t *testing.T) {
+	lab := newMCPLab(t, nil)
+	_, err := lab.m.start(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}, toolPreview, 1, func(context.Context, *job) error { panic("at " + lab.dir) })
+	if e := lab.m.explain(err); e.Code != "internal" || strings.Contains(e.Message, "panic") {
+		t.Errorf("%+v", e)
+	}
+	if j := mcpInto[mcpJob](t, lab, toolStatus, args{}); j.State != "finished" || j.Error == nil || j.Error.Code != "internal" {
+		t.Errorf("%+v", j)
 	}
 }
 
@@ -1018,8 +1061,8 @@ func TestMCPShortSecrets(t *testing.T) {
 func TestMCPPageKeepsToItsRoom(t *testing.T) {
 	items := slices.Repeat([]string{strings.Repeat("x", 998)}, 40)
 	room := 5000
-	got, next := page(items, 0, &room)
-	if len(got) != 5 || next != 5 {
+	got, next := previews.Part(items, 0, mcpRows, &room)
+	if len(got) != 4 || next != 4 {
 		t.Errorf("%d items, next %d", len(got), next)
 	}
 	lab := newMCPLab(t, nil)
@@ -1071,8 +1114,8 @@ func TestMCPEndsWithAStuckCall(t *testing.T) {
 	case <-time.After(mcpGrace + 5*time.Second):
 		t.Fatal("the server never ended")
 	}
-	if lab.m.ctx.Err() == nil {
-		t.Error("jobs were not stopped")
+	if _, err := lab.m.jobs.Start(ctx, toolDownload, jobs.Spec{}, nil); !errors.Is(err, jobs.ErrClosed) {
+		t.Errorf("jobs were not stopped: %v", err)
 	}
 }
 

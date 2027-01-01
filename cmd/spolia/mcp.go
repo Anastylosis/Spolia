@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -18,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,6 +27,9 @@ import (
 	"github.com/Anastylosis/Spolia/layout"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
+	"github.com/Anastylosis/shared/jobs"
+	"github.com/Anastylosis/shared/mcpserve"
+	"github.com/Anastylosis/shared/previews"
 )
 
 func newMCPCmd(stderr io.Writer) *cobra.Command {
@@ -67,9 +68,9 @@ the list of links you follow, as a preview showed it. docs/mcp.md has the setup.
 				}
 			}
 			guardSites()
-			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			ctx, stop := mcpserve.Signals(context.Background())
 			defer stop()
-			s, m, err := newMCPServer(ctx, mcpConfig{
+			s, m, err := newMCPServer(mcpConfig{
 				cfg: cfg, state: statePath(own, cfg), disable: disable,
 				stateFlag: own, folderFlag: cmd.Flags().Changed("output"),
 			})
@@ -77,7 +78,7 @@ the list of links you follow, as a preview showed it. docs/mcp.md has the setup.
 				return usageError{err}
 			}
 			err = serveMCP(ctx, s, m, os.Stdin, os.Stdout)
-			if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
+			if errors.Is(err, context.Canceled) {
 				return nil
 			}
 			return err
@@ -90,48 +91,17 @@ the list of links you follow, as a preview showed it. docs/mcp.md has the setup.
 	return cmd
 }
 
-// serveMCP runs until the app closes in or ctx ends. The SDK waits for calls
-// that are still running, which one stuck on a dead disk never stops being, so
-// it gets a moment and no more.
+// serveMCP runs until the app closes in or ctx ends. A running download gets
+// time to close its files and note where it was.
 func serveMCP(ctx context.Context, s *mcp.Server, m *mcpServer, in io.ReadCloser, out io.Writer) error {
-	r := &endReader{ReadCloser: in, ended: make(chan struct{})}
-	ran := make(chan error, 1)
-	go func() { ran <- s.Run(ctx, &mcp.IOTransport{Reader: r, Writer: openWriter{out}}) }()
-	// Lets a running download close its files and note where it was.
-	defer m.close()
-	select {
-	case err := <-ran:
-		return err
-	case <-r.ended:
-	case <-ctx.Done():
-	}
-	select {
-	case err := <-ran:
-		return err
-	case <-time.After(mcpGrace):
+	err := mcpserve.Run(ctx, s, mcpserve.Options{In: in, Out: out, Close: m.jobs.Close, Wait: mcpStopWait, Calls: mcpGrace})
+	if errors.Is(err, mcpserve.ErrStillWorking) {
+		// Likely a dead disk, and there is nobody left to tell.
+		log.Printf("mcp: %v", err)
 		return nil
 	}
+	return err
 }
-
-// endReader says when reading ended.
-type endReader struct {
-	io.ReadCloser
-	once  sync.Once
-	ended chan struct{}
-}
-
-func (r *endReader) Read(p []byte) (int, error) {
-	n, err := r.ReadCloser.Read(p)
-	if err != nil {
-		r.once.Do(func() { close(r.ended) })
-	}
-	return n, err
-}
-
-// openWriter keeps stdout open when the SDK is done with it.
-type openWriter struct{ io.Writer }
-
-func (openWriter) Close() error { return nil }
 
 // mcpConfig is everything the person decides; no tool takes any of it.
 type mcpConfig struct {
@@ -144,6 +114,7 @@ type mcpConfig struct {
 	client     *http.Client // for tests; publicOnly otherwise
 	// wait is how long a call waits for its job; tests shorten it.
 	wait time.Duration
+	now  func() time.Time // for tests; time.Now otherwise
 }
 
 const (
@@ -188,20 +159,13 @@ type mcpServer struct {
 	home       string
 	configTime time.Time
 
-	previewMu sync.Mutex
-	followed  *keptFollow // the newest preview of the follow list
-	previewed int         // how many there were
-	now       func() time.Time
+	previews *previews.Store // of the follow list
+	jobs     *jobs.Registry
 
 	hideMu sync.RWMutex
 	hide   []string // secrets, longest first
 	hideRe []*regexp.Regexp
 
-	ctx  context.Context // ends with the server, and every job with it
-	stop context.CancelFunc
-
-	mu   sync.Mutex
-	jobs []*job
 	// checking and reading are held while check_setup looks and the follow
 	// list is read, which can outlast the call: a dead network folder blocks a
 	// read that no context stops.
@@ -210,7 +174,7 @@ type mcpServer struct {
 
 // newMCPServer returns the server unconnected, so tests can drive it in
 // memory. It applies the config's logins to the shared site handlers.
-func newMCPServer(ctx context.Context, cfg mcpConfig) (*mcp.Server, *mcpServer, error) {
+func newMCPServer(cfg mcpConfig) (*mcp.Server, *mcpServer, error) {
 	for _, name := range cfg.disable {
 		if !slices.Contains(mcpToolNames, name) {
 			return nil, nil, fmt.Errorf("--disable %q: want one of %s", name, strings.Join(mcpToolNames, ", "))
@@ -219,7 +183,13 @@ func newMCPServer(ctx context.Context, cfg mcpConfig) (*mcp.Server, *mcpServer, 
 	if err := cfg.cfg.MCP.Check(); err != nil {
 		return nil, nil, err
 	}
-	m := &mcpServer{mcpConfig: cfg, now: time.Now, configTime: configTime(), checking: make(chan struct{}, 1), reading: make(chan struct{}, 1)}
+	m := &mcpServer{
+		mcpConfig: cfg, configTime: configTime(), checking: make(chan struct{}, 1), reading: make(chan struct{}, 1),
+		previews: previews.New(previews.Options{Now: cfg.now}),
+		jobs: jobs.New(jobs.Options{Keep: mcpJobs, Panicked: func(_ jobs.View, p *jobs.PanicError) {
+			log.Printf("mcp: job: %v\n%s", p, p.Stack)
+		}}),
+	}
 	if m.client == nil {
 		m.client = publicOnly(cliHTTPClient())
 	}
@@ -238,7 +208,6 @@ func newMCPServer(ctx context.Context, cfg mcpConfig) (*mcp.Server, *mcpServer, 
 	}
 	m.home, _ = os.UserHomeDir()
 	m.learnSecrets()
-	m.ctx, m.stop = context.WithCancel(ctx)
 
 	instructions := mcpInstructions
 	switch {
@@ -345,6 +314,10 @@ func (m *mcpServer) explain(err error) *mcpError {
 	var e *mcpError
 	if errors.As(err, &e) {
 		return &mcpError{Code: e.Code, Message: m.clean(e.Message)}
+	}
+	var p *jobs.PanicError
+	if errors.As(err, &p) {
+		return &mcpError{Code: "internal", Message: "the job failed unexpectedly"}
 	}
 	code := errorCode(err)
 	var ce configError

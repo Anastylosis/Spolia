@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,19 +9,17 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Anastylosis/Spolia/internal/config"
 	"github.com/Anastylosis/Spolia/internal/state"
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/shared/previews"
 )
 
 // The follow list changes in two steps: a preview that is kept here, and a
 // second call that takes its id. So nothing can happen that was not shown.
-
-const previewLife = time.Hour
 
 // changesFollows reports whether change_follow_list is offered. Without the
 // preview it would have nothing to act on.
@@ -66,13 +63,6 @@ type followPreview struct {
 	Following int            `json:"following_now" jsonschema:"links on the list now"`
 	After     int            `json:"following_after"`
 	Notes     []string       `json:"notes,omitempty"`
-}
-
-type keptFollow struct {
-	n       int
-	id      string
-	made    time.Time
-	changes []followChange
 }
 
 func (m *mcpServer) previewFollow(ctx context.Context, _ *mcp.CallToolRequest, in followArgs) (followPreview, error) {
@@ -133,12 +123,13 @@ func (m *mcpServer) followNotes(out *followPreview, more int) {
 	todo := more + out.Counts[wouldUnfollow]
 	switch {
 	case todo == 0:
+		m.previews.DropKind(toolChangeFollow)
 		note("there is nothing to change")
 	case m.changesFollows():
-		out.PreviewID = m.keepFollow(out.Changes)
 		for i := range out.Changes {
 			out.Changes[i].Command = ""
 		}
+		out.PreviewID = previews.Add(m.previews, toolChangeFollow, out.Changes).ID
 	default:
 		note("this server cannot change the list; the person can run the commands in a terminal")
 		if slices.ContainsFunc(out.Changes, func(c followChange) bool { return c.Status != followSkipped && c.Command == "" }) {
@@ -152,15 +143,6 @@ func (m *mcpServer) followingCommand() string {
 		return c
 	}
 	return "spolia following"
-}
-
-// keepFollow remembers the changes under a new id, in place of the preview before.
-func (m *mcpServer) keepFollow(changes []followChange) string {
-	m.previewMu.Lock()
-	defer m.previewMu.Unlock()
-	m.previewed++
-	m.followed = &keptFollow{n: m.previewed, id: rand.Text(), made: m.now(), changes: slices.Clone(changes)}
-	return m.followed.id
 }
 
 func skipped(url, reason string) followChange {
@@ -327,7 +309,7 @@ type followResult struct {
 var errStateHalf = &mcpError{Code: "folder_unavailable", Message: "Spolia's state file does not answer, so it is not known whether the changes were made, or still will be; list_following shows it once the file answers"}
 
 func (m *mcpServer) changeFollow(ctx context.Context, _ *mcp.CallToolRequest, in changeArgs) (followResult, error) {
-	todo, kept, err := m.claimFollow(in)
+	todo, claim, err := m.claimFollow(in)
 	if err != nil {
 		return followResult{}, err
 	}
@@ -337,15 +319,15 @@ func (m *mcpServer) changeFollow(ctx context.Context, _ *mcp.CallToolRequest, in
 		// It may have waited for its turn. Past the hour, or once the call is
 		// given up, nothing may happen any more.
 		if err := ctx.Err(); err != nil {
-			m.giveBack(kept)
+			claim.Back()
 			return followResult{}, err
 		}
-		if m.now().Sub(kept.made) > previewLife {
+		if claim.Expired() != nil {
 			return followResult{}, errNoPreview
 		}
 		st, err := m.openState(false, true)
 		if err != nil {
-			m.giveBack(kept)
+			claim.Back()
 			return followResult{}, err
 		}
 		defer func() { _ = st.Close() }()
@@ -386,7 +368,7 @@ func (m *mcpServer) changeFollow(ctx context.Context, _ *mcp.CallToolRequest, in
 	})
 	if err != nil && !began.Load() {
 		// Another look at the state never came back, so this one had no turn.
-		m.giveBack(kept)
+		claim.Back()
 		err = errStateStuck
 	}
 	return out, err
@@ -396,41 +378,31 @@ var errNoPreview = &mcpError{Code: "no_preview", Message: "there is no preview w
 
 // claimFollow takes the preview out, so that it works once. A call that is
 // wrong in itself leaves it.
-func (m *mcpServer) claimFollow(in changeArgs) ([]followChange, *keptFollow, error) {
-	m.previewMu.Lock()
-	defer m.previewMu.Unlock()
-	kept := m.followed
-	if kept == nil || in.PreviewID != kept.id || m.now().Sub(kept.made) > previewLife {
+func (m *mcpServer) claimFollow(in changeArgs) ([]followChange, *previews.Claim, error) {
+	p, err := previews.Look[[]followChange](m.previews, toolChangeFollow, in.PreviewID)
+	if err != nil {
 		return nil, nil, errNoPreview
 	}
 	var todo []followChange
-	for _, c := range kept.changes {
-		if c.do != nil && (in.Only == nil || slices.Contains(in.Only, c.ID)) {
-			todo = append(todo, c)
+	var known []string
+	for _, c := range p.Value {
+		if c.do != nil {
+			todo, known = append(todo, c), append(known, c.ID)
 		}
 	}
-	if in.Only != nil {
-		if len(in.Only) == 0 {
-			return nil, nil, mcpInvalid("only is empty: name at least one change, or leave it out for all of them")
-		}
-		for i, id := range in.Only {
-			if slices.Contains(in.Only[:i], id) || !slices.ContainsFunc(todo, func(c followChange) bool { return c.ID == id }) {
-				return nil, nil, mcpInvalid("only: the preview has no change with the id %q, or it is named twice", clip(id, 50))
-			}
-		}
+	only, err := previews.Pick(in.Only, known)
+	var wrong *previews.PickError
+	switch {
+	case errors.As(err, &wrong):
+		return nil, nil, mcpInvalid("only: the preview has no change with the id %q, or it is named twice", clip(fmt.Sprint(wrong.Entry), 50))
+	case err != nil:
+		return nil, nil, mcpInvalid("only is empty: name at least one change, or leave it out for all of them")
 	}
-	m.followed = nil
-	return todo, kept, nil
-}
-
-// giveBack returns a preview that nothing was done with, unless a newer one
-// was made meanwhile, used or not.
-func (m *mcpServer) giveBack(kept *keptFollow) {
-	m.previewMu.Lock()
-	defer m.previewMu.Unlock()
-	if m.previewed == kept.n {
-		m.followed = kept
+	_, claim, err := previews.Take[[]followChange](m.previews, toolChangeFollow, in.PreviewID)
+	if err != nil { // another call was faster
+		return nil, nil, errNoPreview
 	}
+	return slices.DeleteFunc(todo, func(c followChange) bool { return !slices.Contains(only, c.ID) }), claim, nil
 }
 
 // followHint names the command that adds links, for an empty list.

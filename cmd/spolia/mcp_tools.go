@@ -18,6 +18,8 @@ import (
 	"github.com/Anastylosis/Spolia/internal/input"
 	"github.com/Anastylosis/Spolia/internal/state"
 	"github.com/Anastylosis/Spolia/site"
+	"github.com/Anastylosis/shared/jobs"
+	"github.com/Anastylosis/shared/previews"
 )
 
 type noArgs struct{}
@@ -386,7 +388,7 @@ func (m *mcpServer) following(ctx context.Context, _ *mcp.CallToolRequest, in fo
 	}
 	room := mcpAnswer
 	out := followingOut{Total: len(rows)}
-	out.Links, out.NextOffset = page(rows, in.Offset, &room)
+	out.Links, out.NextOffset = previews.Part(rows, in.Offset, mcpRows, &room)
 	return out, nil
 }
 
@@ -424,9 +426,9 @@ func (m *mcpServer) status(ctx context.Context, req *mcp.CallToolRequest, in sta
 		return mcpJob{}, err
 	}
 	if in.Wait > 0 {
-		m.follow(ctx, req, j, min(time.Duration(min(in.Wait, 1000))*time.Second, mcpMostWait))
-		if ctx.Err() != nil {
-			return mcpJob{}, ctx.Err()
+		most := min(time.Duration(min(in.Wait, 1000))*time.Second, mcpMostWait)
+		if err := m.jobs.Wait(ctx, j, patience(ctx, req, most)); err != nil {
+			return mcpJob{}, err
 		}
 	}
 	return m.view(j, in), nil
@@ -443,8 +445,7 @@ func (m *mcpServer) stopJob(ctx context.Context, _ *mcp.CallToolRequest, in stop
 	}
 	m.end(ctx, j)
 	out := m.view(j, statusArgs{})
-	if out.State == "running" {
-		out.State = "stopping"
+	if out.State == string(jobs.Stopping) {
 		out.Notes = append(out.Notes, "it has not stopped yet; the download folder may be on a disk or NAS that does not answer")
 	}
 	return out, nil

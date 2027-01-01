@@ -2,15 +2,12 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"maps"
 	"os"
-	"runtime/debug"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -22,20 +19,17 @@ import (
 	"github.com/Anastylosis/Spolia/internal/run"
 	"github.com/Anastylosis/Spolia/site"
 	sitegofile "github.com/Anastylosis/Spolia/site/gofile"
+	"github.com/Anastylosis/shared/jobs"
+	"github.com/Anastylosis/shared/mcpserve"
+	"github.com/Anastylosis/shared/previews"
 )
 
-// job is one preview, download or sync. It outlives the call that started it,
-// since a download takes longer than AI apps wait for an answer.
+// job is what one preview, download or sync has found and done so far. It is
+// the Detail of a job of the registry.
 type job struct {
-	id, kind string
-	started  time.Time
-	cancel   context.CancelFunc
-	ended    chan struct{} // closed when the work has really stopped
+	kind string
 
 	mu      sync.Mutex
-	end     time.Time
-	stopped bool
-	err     error
 	total   int // links, counting the ones found in posts
 	links   []mcpLink
 	planned []mcpFile
@@ -52,145 +46,68 @@ type job struct {
 // looks reports whether the job only previews.
 func (j *job) looks() bool { return j.kind == toolPreview || j.kind == toolPreviewSync }
 
-func (j *job) running() bool {
-	select {
-	case <-j.ended:
-		return false
-	default:
-		return true
-	}
-}
-
 // start runs work as a job and waits a little for it. A call that is
 // cancelled while it waits takes its job with it.
 func (m *mcpServer) start(ctx context.Context, req *mcp.CallToolRequest, kind string, links int, work func(context.Context, *job) error) (mcpJob, error) {
-	m.mu.Lock()
-	if n := len(m.jobs); n > 0 && m.jobs[n-1].running() {
-		j := m.jobs[n-1]
-		m.mu.Unlock()
-		return mcpJob{}, &mcpError{Code: "busy", Message: fmt.Sprintf("job %s (%s) is still running; look with %s, or end it with %s", j.id, j.kind, toolStatus, toolStop)}
-	}
-	if m.ctx.Err() != nil {
-		m.mu.Unlock()
+	d := &job{kind: kind, total: links, active: map[*jobProgress]bool{}, why: map[string]int{}, free: -1}
+	j, err := m.jobs.Run(ctx, kind, jobs.Spec{Detail: d}, patience(ctx, req, m.wait), func(ctx context.Context, _ *jobs.Job) (any, error) {
+		return nil, work(ctx, d)
+	})
+	var full *jobs.FullError
+	switch {
+	case errors.As(err, &full):
+		b := full.Jobs[0]
+		return mcpJob{}, &mcpError{Code: "busy", Message: fmt.Sprintf("job %s (%s) is still running; look with %s, or end it with %s", b.ID, b.Kind, toolStatus, toolStop)}
+	case errors.Is(err, jobs.ErrClosed):
 		return mcpJob{}, context.Canceled
+	case err != nil:
+		return mcpJob{}, err
 	}
-	next := 1
-	if n := len(m.jobs); n > 0 {
-		last, _ := strconv.Atoi(m.jobs[n-1].id)
-		next = last + 1
-	}
-	jctx, cancel := context.WithCancel(m.ctx)
-	j := &job{
-		id: strconv.Itoa(next), kind: kind, started: time.Now(), cancel: cancel,
-		ended: make(chan struct{}), total: links, active: map[*jobProgress]bool{},
-		why: map[string]int{}, free: -1,
-	}
-	m.jobs = append(m.jobs, j)
-	if len(m.jobs) > mcpJobs {
-		m.jobs = slices.Clone(m.jobs[len(m.jobs)-mcpJobs:])
-	}
-	m.mu.Unlock()
-
-	go func() {
-		defer close(j.ended)
-		defer cancel()
-		err := func() (err error) {
-			defer func() {
-				if p := recover(); p != nil {
-					log.Printf("mcp: job: panic: %v\n%s", p, debug.Stack())
-					err = &mcpError{Code: "internal", Message: "the job failed unexpectedly"}
-				}
-			}()
-			return work(jctx, j)
-		}()
-		j.mu.Lock()
-		defer j.mu.Unlock()
-		j.end, j.err = time.Now(), err
-		j.stopped = jctx.Err() != nil
-	}()
-
-	m.follow(ctx, req, j, m.wait)
-	if ctx.Err() != nil {
-		j.cancel()
-		return mcpJob{}, ctx.Err()
-	}
-	if !j.running() {
-		j.mu.Lock()
-		err := j.err
-		j.mu.Unlock()
-		if err != nil {
-			return mcpJob{}, err
-		}
+	if v := j.View(); v.Err != nil {
+		return mcpJob{}, v.Err
 	}
 	return m.view(j, statusArgs{}), nil
 }
 
-// follow waits for a job, telling the app how it goes if the app wants that.
-func (m *mcpServer) follow(ctx context.Context, req *mcp.CallToolRequest, j *job, wait time.Duration) {
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	tick := time.NewTicker(2 * time.Second)
-	defer tick.Stop()
-	token := req.Params.GetProgressToken()
-	for {
-		select {
-		case <-j.ended:
-			return
-		case <-timer.C:
-			return
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			if token == nil {
-				continue
-			}
-			j.mu.Lock()
-			p := &mcp.ProgressNotificationParams{ProgressToken: token, Progress: float64(j.done()), Total: float64(j.files), Message: j.line()}
-			j.mu.Unlock()
-			nctx, cancel := context.WithTimeout(ctx, time.Second)
-			if req.Session.NotifyProgress(nctx, p) != nil {
-				token = nil
-			}
-			cancel()
+// patience waits for a job, telling the app how it goes if the app wants that.
+func patience(ctx context.Context, req *mcp.CallToolRequest, most time.Duration) jobs.Patience {
+	p := jobs.Patience{Most: most}
+	if tell := mcpserve.Progress(ctx, req); tell != nil {
+		p.Tell = func(v jobs.View) {
+			d := v.Detail.(*job)
+			d.mu.Lock()
+			line, done, files := d.line(), d.done(), d.files
+			d.mu.Unlock()
+			tell(line, done, files)
 		}
 	}
+	return p
 }
 
 // end stops a job and gives it a moment to close its files. A write to a dead
 // network folder can hold it longer.
-func (m *mcpServer) end(ctx context.Context, j *job) {
-	j.cancel()
+func (m *mcpServer) end(ctx context.Context, j *jobs.Job) {
+	m.jobs.Stop(j)
 	select {
-	case <-j.ended:
+	case <-j.Over():
 	case <-ctx.Done():
 	case <-time.After(mcpStopWait):
 	}
 }
 
-func (m *mcpServer) close() {
-	m.stop()
-	m.mu.Lock()
-	jobs := slices.Clone(m.jobs)
-	m.mu.Unlock()
-	for _, j := range jobs {
-		if j.running() {
-			m.end(context.Background(), j)
-		}
-	}
-}
-
-func (m *mcpServer) find(id string) (*job, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, j := range slices.Backward(m.jobs) {
-		if id == "" || j.id == id {
-			return j, nil
-		}
-	}
+func (m *mcpServer) find(id string) (*jobs.Job, error) {
 	if id == "" {
-		return nil, &mcpError{Code: "not_found", Message: "nothing has been started since Spolia's server started"}
+		j, err := m.jobs.Latest()
+		if err != nil {
+			return nil, &mcpError{Code: "not_found", Message: "nothing has been started since Spolia's server started"}
+		}
+		return j, nil
 	}
-	return nil, &mcpError{Code: "not_found", Message: "no job has that id; the oldest are forgotten, and all of them when the app restarts"}
+	j, err := m.jobs.Find(id)
+	if err != nil {
+		return nil, &mcpError{Code: "not_found", Message: "no job has that id; the oldest are forgotten, and all of them when the app restarts"}
+	}
+	return j, nil
 }
 
 // runLinks does the work of every kind of job.
@@ -595,42 +512,24 @@ func (m *mcpServer) link(r *run.LinkResult) mcpLink {
 	return out
 }
 
-// page returns items from offset that fit in room bytes, and where the next
-// part starts, or 0.
-func page[T any](items []T, offset int, room *int) ([]T, int) {
-	if offset >= len(items) {
-		return []T{}, 0
-	}
-	n := 0
-	for _, it := range items[offset:] {
-		b, _ := json.Marshal(it)
-		if *room -= len(b); n == mcpRows || *room < 0 && n > 0 {
-			return slices.Clone(items[offset : offset+n]), offset + n
-		}
-		n++
-	}
-	return slices.Clone(items[offset:]), 0
-}
-
 // view is a job as an answer shows it: a page of its links and files, or with
 // in.LeftOut one of what it left out.
-func (m *mcpServer) view(j *job, in statusArgs) mcpJob {
-	running := j.running()
+func (m *mcpServer) view(of *jobs.Job, in statusArgs) mcpJob {
+	v := of.View()
+	j := v.Detail.(*job)
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	out := mcpJob{
-		Job: j.id, Kind: j.kind, State: "finished", Links: j.total, LinksDone: len(j.links) + j.same,
-		Files: j.files, FilesDone: j.done(), Error: m.explain(j.err), mcpSums: j.sum, Unchanged: j.same,
+		Job: v.ID, Kind: j.kind, State: "finished", Seconds: int(v.Elapsed.Seconds()), Links: j.total, LinksDone: len(j.links) + j.same,
+		Files: j.files, FilesDone: j.done(), Error: m.explain(v.Err), mcpSums: j.sum, Unchanged: j.same,
 		Folder: m.text(m.cfg.DownloadDir, 2*mcpText), Notes: slices.Clone(j.notes),
 	}
-	end := j.end
 	switch {
-	case running:
-		out.State, end = "running", time.Now()
-	case j.stopped:
+	case !v.State.Final():
+		out.State = string(v.State)
+	case v.Told != nil: // a run that is stopped ends without an error
 		out.State = "stopped"
 	}
-	out.Seconds = int(end.Sub(j.started).Seconds())
 	if out.PlannedBytes > 0 {
 		out.PlannedSize = formatSize(out.PlannedBytes)
 	}
@@ -673,14 +572,14 @@ func (m *mcpServer) view(j *job, in statusArgs) mcpJob {
 			}
 		}
 		out.Results = []mcpLink{}
-		out.LeftOutFiles, out.NextLeftOut = page(rows, in.LeftOutFrom, &room)
+		out.LeftOutFiles, out.NextLeftOut = previews.Part(rows, in.LeftOutFrom, mcpRows, &room)
 	case j.looks():
 		out.FilesDone = 0
-		out.Results, out.NextLinks = page(j.links, in.Links, &room)
+		out.Results, out.NextLinks = previews.Part(j.links, in.Links, mcpRows, &room)
 		room = max(room, mcpAnswer/2)
-		out.PlannedFiles, out.NextPlanned = page(j.planned, in.Files, &room)
+		out.PlannedFiles, out.NextPlanned = previews.Part(j.planned, in.Files, mcpRows, &room)
 	default:
-		out.Results, out.NextLinks = page(j.links, in.Links, &room)
+		out.Results, out.NextLinks = previews.Part(j.links, in.Links, mcpRows, &room)
 	}
 	if slices.ContainsFunc(out.Results, func(l mcpLink) bool { return l.Error != nil && l.Error.Code == "auth_required" }) {
 		out.Notes = append(out.Notes, "a link that needs a password, login or cookies is for the person: `"+m.passwordCommand()+"` in a terminal, or `logins` and `cookies` in Spolia's config")

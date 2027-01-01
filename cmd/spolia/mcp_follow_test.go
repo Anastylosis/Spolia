@@ -12,6 +12,7 @@ import (
 
 	"github.com/Anastylosis/Spolia/internal/config"
 	"github.com/Anastylosis/Spolia/internal/state"
+	"github.com/Anastylosis/shared/previews"
 )
 
 // follows puts lines on the lab's follow list.
@@ -154,6 +155,7 @@ func TestMCPHiddenCharacters(t *testing.T) {
 	m := &mcpServer{}
 	for in, want := range map[string]string{
 		"a\u115fb\u2800\uffa0\U000E0101": "a[U+115F]b[U+2800][U+FFA0][U+E0101]",
+		"Al\u200dbum\ta\r\nb":            "Al[U+200D]bum a  b",
 		"❤️ 👩\u200d💻 日本\n":               "❤️ 👩\u200d💻 日本 ",
 	} {
 		if got := m.clean(in); got != want {
@@ -163,16 +165,20 @@ func TestMCPHiddenCharacters(t *testing.T) {
 }
 
 func TestMCPFollowPreviewGoesOff(t *testing.T) {
-	lab := newMCPLab(t, allowFollow)
+	now := time.Now
+	lab := newMCPLab(t, func(c *mcpConfig) {
+		allowFollow(c)
+		c.now = func() time.Time { return now() }
+	})
 	one := func(name string) string {
 		return mcpInto[followPreview](t, lab, toolPreviewFollow, args{"follow": []string{mcpHost + name}}).PreviewID
 	}
 	old := one("ok")
 	id := one("posts")
 	lab.wantCode(t, "no_preview", toolChangeFollow, args{"preview_id": old})
-	lab.m.now = func() time.Time { return time.Now().Add(61 * time.Minute) }
+	now = func() time.Time { return time.Now().Add(61 * time.Minute) }
 	lab.wantCode(t, "no_preview", toolChangeFollow, args{"preview_id": id})
-	lab.m.now = time.Now
+	now = time.Now
 
 	// A state that does not answer leaves the preview for another try.
 	id = one("ok")
@@ -181,8 +187,8 @@ func TestMCPFollowPreviewGoesOff(t *testing.T) {
 	lab.wantCode(t, "folder_unavailable", toolChangeFollow, args{"preview_id": id})
 	<-lab.m.reading
 	lab.m.wait = 10 * time.Second
-	if lab.m.followed == nil || lab.m.followed.id != id {
-		t.Error("a preview that nothing was done with is gone")
+	if _, err := previews.Look[[]followChange](lab.m.previews, toolChangeFollow, id); err != nil {
+		t.Errorf("a preview that nothing was done with: %v", err)
 	}
 
 	// Not once there was a newer one, even if that is used up.
@@ -193,8 +199,37 @@ func TestMCPFollowPreviewGoesOff(t *testing.T) {
 	if _, _, err := lab.m.claimFollow(changeArgs{PreviewID: one("posts")}); err != nil {
 		t.Fatal(err)
 	}
-	lab.m.giveBack(first)
+	first.Back()
 	lab.wantCode(t, "no_preview", toolChangeFollow, args{"preview_id": id})
+
+	// Nor once a newer look found nothing to change.
+	id = one("ok")
+	mcpInto[followPreview](t, lab, toolPreviewFollow, args{"unfollow": []string{mcpHost + "never"}})
+	lab.wantCode(t, "no_preview", toolChangeFollow, args{"preview_id": id})
+
+	// An hour that ends while the change waits for the state counts, too.
+	id = one("ok")
+	lab.m.reading <- struct{}{}
+	late := make(chan string, 1)
+	go func() {
+		text, _ := lab.call(t, toolChangeFollow, args{"preview_id": id})
+		late <- text
+	}()
+	for start := time.Now(); ; time.Sleep(5 * time.Millisecond) {
+		if _, err := previews.Look[[]followChange](lab.m.previews, toolChangeFollow, id); err != nil {
+			break
+		}
+		if time.Since(start) > 5*time.Second {
+			t.Fatal("the change never took its preview")
+		}
+	}
+	now = func() time.Time { return time.Now().Add(61 * time.Minute) }
+	<-lab.m.reading
+	if text := <-late; !strings.Contains(text, "no_preview") {
+		t.Errorf("after the hour: %s", text)
+	}
+	now = time.Now
+	lab.wantLines(t)
 
 	// A state that cannot be opened leaves it, too.
 	id = one("ok")
