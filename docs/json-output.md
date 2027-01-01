@@ -69,7 +69,7 @@ Summary line, always last:
 |---|---|
 | `invalid_args` | Bad flag, argument, link file line or layout pattern. |
 | `config` | The config file could not be read. |
-| `library` | `--missing` could not read the library (Stash or Cove unreachable, a folder that does not exist). |
+| `library` | `--missing` could not read the library (Stash or Cove unreachable, a folder that does not exist); one that fails stops the run. |
 | `unsupported_url` | No handler matches the link. |
 | `not_found` | The album, file or creator does not exist. |
 | `auth_required` | A password, token or account is needed. |

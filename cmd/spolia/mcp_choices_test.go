@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Anastylosis/Spolia/internal/config"
 )
 
 func callOf(tool string, in args) *mcp.CallToolParams {
@@ -55,12 +57,13 @@ func TestMCPPassesQualityAndThumbnailsOn(t *testing.T) {
 
 func TestMCPSaysWhyFilesAreLeftOut(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) {
-		c.cfg.Library.Source = filepath.Join(filepath.Dir(c.state), "videos")
-		if err := os.Mkdir(c.cfg.Library.Source, 0o755); err != nil {
+		videos := filepath.Join(filepath.Dir(c.state), "videos")
+		c.cfg.Library.Source = config.Names{videos}
+		if err := os.Mkdir(videos, 0o755); err != nil {
 			t.Fatal(err)
 		}
 		for name, size := range map[string]int{"one.mp4": 5, "There Goes The Long Market Day.mp4": 99} {
-			if err := os.WriteFile(filepath.Join(c.cfg.Library.Source, name), make([]byte, size), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(videos, name), make([]byte, size), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}

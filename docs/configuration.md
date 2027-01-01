@@ -56,10 +56,11 @@ sites:
 | `layout.studio` | string | `{site}/{album}/{folder}/{file}` | Where studio downloads go. |
 | `logins.<handler>` | map | none | A site membership: `username` and `password`, or `username` with `password_env`, or `credentials_file` (username on line 1, password on line 2). Without one, Spolia asks on the terminal. See [sites.md](sites.md#porn-nerd-network). |
 | `layout.creator` | string | `{site}/{creator}/{file}` | Where creator page downloads go. |
-| `library.source` | string | cove if `library.cove.url` is set, else stash | What a bare `--missing` compares against: `stash`, `cove` or a folder path. |
+| `library.source` | string or list | cove if `library.cove.url` is set, else stash, else every server in `library.servers` | What a bare `--missing` compares against: `stash`, `cove`, a name from `library.servers`, a folder path, `all` for every server, or a list of these. |
 | `library.stash.url`, `library.stash.api_key_env` | string | empty | Stash server, and the name of the environment variable holding its API key. |
 | `library.cove.url`, `library.cove.username` | string | empty | Cove server and user. |
 | `library.cove.password_env`, `library.cove.api_token_env` | string | empty | Names of the environment variables holding the Cove password, or an API token (used when no username is set). |
+| `library.servers.<name>` | map | none | One more Stash or Cove, for `--missing=<name>`: `type` (`stash` or `cove`) and `url`, then `api_key_env` for a Stash, or `username` with `password_env`, or `api_token_env`, for a Cove. See [Several libraries](usage.md#several-libraries). |
 | `cookies` | list of paths | none | `cookies.txt` files exported from your browser, for sites that need your login. CLI: `--cookies`. |
 | `state` | path | see [state.md](state.md) | The state database `--new` reads. CLI: `--state`. |
 | `records` | bool | true | Write a `.spolia.json` source record beside each file. CLI: `--no-records`. |

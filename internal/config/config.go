@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,9 +84,79 @@ func (n *Names) UnmarshalYAML(v *yaml.Node) error {
 // LibraryConfig says where --missing looks. Secrets are named by environment
 // variable, never stored in the file.
 type LibraryConfig struct {
-	Source string      `yaml:"source"`
-	Stash  StashConfig `yaml:"stash"`
-	Cove   CoveConfig  `yaml:"cove"`
+	Source  Names                   `yaml:"source"`
+	Stash   StashConfig             `yaml:"stash"`
+	Cove    CoveConfig              `yaml:"cove"`
+	Servers map[string]ServerConfig `yaml:"servers"`
+}
+
+// ServerConfig is one more Stash or Cove, for people who have several.
+type ServerConfig struct {
+	Type        string `yaml:"type"`
+	URL         string `yaml:"url"`
+	APIKeyEnv   string `yaml:"api_key_env"`
+	Username    string `yaml:"username"`
+	PasswordEnv string `yaml:"password_env"`
+	APITokenEnv string `yaml:"api_token_env"`
+}
+
+// Server is a configured Stash or Cove with its name.
+type Server struct {
+	Name string
+	ServerConfig
+}
+
+// The names of the two servers with a place of their own, which are also the
+// types, and the name for every server.
+const (
+	LibraryStash = "stash"
+	LibraryCove  = "cove"
+	LibraryAll   = "all"
+)
+
+// All is every configured server: stash, cove, then the others by name.
+func (l LibraryConfig) All() []Server {
+	var out []Server
+	for _, name := range append([]string{LibraryStash, LibraryCove}, slices.Sorted(maps.Keys(l.Servers))...) {
+		if s, ok := l.Server(name); ok && s.URL != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Server finds a server by name. It knows stash and cove even without a URL.
+func (l LibraryConfig) Server(name string) (Server, bool) {
+	switch name {
+	case LibraryStash:
+		return Server{name, ServerConfig{Type: name, URL: l.Stash.URL, APIKeyEnv: l.Stash.APIKeyEnv}}, true
+	case LibraryCove:
+		return Server{name, ServerConfig{Type: name, URL: l.Cove.URL, Username: l.Cove.Username, PasswordEnv: l.Cove.PasswordEnv, APITokenEnv: l.Cove.APITokenEnv}}, true
+	}
+	s, ok := l.Servers[name]
+	return Server{name, s}, ok
+}
+
+// Check refuses a server that --missing could not name or read.
+func (l LibraryConfig) Check() error {
+	for _, name := range slices.Sorted(maps.Keys(l.Servers)) {
+		s, key := l.Servers[name], "library.servers."+name
+		switch {
+		case name == "" || name != strings.TrimSpace(name) || strings.ContainsAny(name, `,/\`):
+			return fmt.Errorf("library.servers: %q cannot be a name: no commas, slashes or spaces around it", name)
+		case slices.Contains([]string{LibraryStash, LibraryCove, LibraryAll, "config"}, name):
+			return fmt.Errorf("%s: this name has a meaning of its own; choose another", key)
+		case s.Type != LibraryStash && s.Type != LibraryCove:
+			return fmt.Errorf("%s.type must be stash or cove, not %q", key, s.Type)
+		case s.URL == "":
+			return fmt.Errorf("%s.url is not set", key)
+		case s.Type == LibraryStash && (s.Username != "" || s.PasswordEnv != "" || s.APITokenEnv != ""):
+			return fmt.Errorf("%s: a Stash takes only api_key_env", key)
+		case s.Type == LibraryCove && s.APIKeyEnv != "":
+			return fmt.Errorf("%s: a Cove takes username with password_env, or api_token_env, not api_key_env", key)
+		}
+	}
+	return nil
 }
 
 type StashConfig struct {

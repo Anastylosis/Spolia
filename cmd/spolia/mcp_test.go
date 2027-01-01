@@ -489,11 +489,12 @@ func TestMCPNeverReplaces(t *testing.T) {
 
 func TestMCPOnlyMissing(t *testing.T) {
 	lab := newMCPLab(t, func(c *mcpConfig) {
-		c.cfg.Library.Source = filepath.Join(filepath.Dir(c.state), "videos")
-		if err := os.Mkdir(c.cfg.Library.Source, 0o755); err != nil {
+		videos := filepath.Join(filepath.Dir(c.state), "videos")
+		c.cfg.Library.Source = config.Names{videos}
+		if err := os.Mkdir(videos, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(c.cfg.Library.Source, "one.mp4"), []byte("first"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(videos, "one.mp4"), []byte("first"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -504,6 +505,31 @@ func TestMCPOnlyMissing(t *testing.T) {
 	}
 	lab = newMCPLab(t, nil)
 	lab.wantCode(t, "library", toolPreview, in)
+
+	lab = newMCPLab(t, func(c *mcpConfig) {
+		c.cfg.Library.Source = config.Names{t.TempDir()}
+		c.cfg.Library.Servers = map[string]config.ServerConfig{
+			"attic": fakeCove(t, `{"id":1,"title":"x","files":[{"id":1,"basename":"one.mp4","size":5}]}`),
+			"barn":  fakeCove(t, `{"id":1,"title":"y"}`),
+		}
+	})
+	if j := mcpInto[mcpJob](t, lab, toolPreview, in); j.Results[0].Owned != 0 {
+		t.Errorf("%+v", j)
+	}
+	for _, libs := range [][]string{{"attic"}, {"barn", "attic"}, {"all"}} {
+		in["libraries"] = libs
+		if j := mcpInto[mcpJob](t, lab, toolPreview, in); j.Results[0].Owned != 1 {
+			t.Errorf("%v: %+v", libs, j)
+		}
+	}
+	// A folder, or a server that is not there, is not for the AI to name.
+	for _, name := range []string{t.TempDir(), "cellar", "stash", "config", "attic,barn", ""} {
+		in["libraries"] = []string{name}
+		lab.wantCode(t, "invalid_args", toolPreview, in)
+	}
+	delete(in, "only_missing")
+	in["libraries"] = []string{"attic"}
+	lab.wantCode(t, "invalid_args", toolPreview, in)
 }
 
 func TestMCPSync(t *testing.T) {
@@ -645,6 +671,7 @@ func TestMCPNeverShowsSecrets(t *testing.T) {
 		c.cfg.Cookies = []string{cookies}
 		c.cfg.Sites.Gofile.AccountToken = "marker-gofile"
 		c.cfg.Library.Stash = config.StashConfig{URL: "http://u:marker-key@127.0.0.1:1", APIKeyEnv: "MARKER_KEY"}
+		c.cfg.Library.Servers = map[string]config.ServerConfig{"attic": {Type: "cove", URL: "http://u:marker-attic@127.0.0.1:1"}}
 	})
 	st, err := state.Open(lab.state)
 	if err != nil {
@@ -677,6 +704,7 @@ func TestMCPNeverShowsSecrets(t *testing.T) {
 	var all strings.Builder
 	in := links("ok")
 	in["only_missing"] = true
+	attic := with(links("ok"), args{"only_missing": true, "libraries": []string{"attic"}})
 	for _, c := range []struct {
 		tool string
 		in   args
@@ -686,7 +714,7 @@ func TestMCPNeverShowsSecrets(t *testing.T) {
 		{toolPreviewFollow, args{"unfollow": []string{mcpHost + "bare", mcpHost + "bare?password=marker-query", mcpHost + "bare#[hidden]", "https://files.fake.test/a/bare?password=[hidden]"}, "take_back": []string{mcpHost + "gone"}}},
 		{toolPreviewFollow, args{"follow": []string{mcpHost + "ok?password=marker-new", mcpHost + "ok?marker-bare"}}},
 		{toolPreviewFollow, args{"follow": []string{"ftp://u:marker-scheme@files.fake.test/a"}}}, {toolCheckLink, args{"links": []string{"https://u:marker-user@nobody.test/x#marker-f"}}},
-		{toolFollowing, args{}}, {toolSetup, args{}}, {toolPreview, in}, {toolCheckLink, args{"links": []string{"https://u:marker-gofile@files.fake.test/a/ok"}}},
+		{toolFollowing, args{}}, {toolSetup, args{}}, {toolPreview, in}, {toolPreview, attic}, {toolCheckLink, args{"links": []string{"https://u:marker-gofile@files.fake.test/a/ok"}}},
 	} {
 		text, _ := lab.call(t, c.tool, c.in)
 		all.WriteString(text)
@@ -943,6 +971,7 @@ func TestMCPChoiceKeyIsFilterKey(t *testing.T) {
 	}{
 		{downloadArgs{}, nil},
 		{downloadArgs{choiceArgs: choiceArgs{OnlyMissing: true}}, []string{"--missing"}},
+		{downloadArgs{choiceArgs: choiceArgs{OnlyMissing: true, Libraries: []string{"stash", "attic"}}}, []string{"--missing=stash,attic"}},
 		{downloadArgs{choiceArgs: choiceArgs{Since: "2026-01-02", Until: "2026-02-03", Types: []string{"Video", "image"}, OnlyMissing: true}},
 			[]string{"--until=2026-02-03", "--type=video,image", "--missing", "--since=2026-01-02"}},
 		{downloadArgs{OnlyNew: true, Full: true, choiceArgs: choiceArgs{OnlyMissing: true, IncludeMaybe: true, Performer: "Hester Prynne", Quality: "720", Thumbnails: true}},

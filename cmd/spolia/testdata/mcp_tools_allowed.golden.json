@@ -246,6 +246,16 @@
      "description": "with only_missing: also fetch videos that only resemble one in the library",
      "type": "boolean"
     },
+    "libraries": {
+     "description": "with only_missing: the libraries to compare with, by name as check_setup lists them (library stash is stash), or all for every one; left out, the ones the person configured",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
     "links": {
      "description": "page links as in a browser's address bar, at most 20",
      "items": {
@@ -1173,6 +1183,16 @@
      "description": "with only_missing: also fetch videos that only resemble one in the library",
      "type": "boolean"
     },
+    "libraries": {
+     "description": "with only_missing: the libraries to compare with, by name as check_setup lists them (library stash is stash), or all for every one; left out, the ones the person configured",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
+    },
     "links": {
      "description": "page links as in a browser's address bar, at most 20",
      "items": {
@@ -1751,6 +1771,16 @@
     "include_maybe": {
      "description": "with only_missing: also fetch videos that only resemble one in the library",
      "type": "boolean"
+    },
+    "libraries": {
+     "description": "with only_missing: the libraries to compare with, by name as check_setup lists them (library stash is stash), or all for every one; left out, the ones the person configured",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
     },
     "only_missing": {
      "description": "skip videos the person's Stash, Cove or video folder already has",
@@ -2551,6 +2581,16 @@
     "include_maybe": {
      "description": "with only_missing: also fetch videos that only resemble one in the library",
      "type": "boolean"
+    },
+    "libraries": {
+     "description": "with only_missing: the libraries to compare with, by name as check_setup lists them (library stash is stash), or all for every one; left out, the ones the person configured",
+     "items": {
+      "type": "string"
+     },
+     "type": [
+      "null",
+      "array"
+     ]
     },
     "only_missing": {
      "description": "skip videos the person's Stash, Cove or video folder already has",

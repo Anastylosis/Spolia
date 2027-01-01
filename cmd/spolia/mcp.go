@@ -383,9 +383,11 @@ func (m *mcpServer) learnSecrets() {
 			m.learn(password)
 		}
 	}
-	lib := m.cfg.Library
-	for _, name := range []string{lib.Stash.APIKeyEnv, lib.Cove.PasswordEnv, lib.Cove.APITokenEnv} {
-		m.learn(envValue(name))
+	for _, s := range m.cfg.Library.All() {
+		m.learnLink(s.URL, "")
+		for _, name := range []string{s.APIKeyEnv, s.PasswordEnv, s.APITokenEnv} {
+			m.learn(envValue(name))
+		}
 	}
 	if cookies, err := readCookies(m.cfg.Cookies); err == nil {
 		m.learnCookies(cookies)

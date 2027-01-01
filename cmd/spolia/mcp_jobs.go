@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Anastylosis/Spolia/engine"
+	"github.com/Anastylosis/Spolia/internal/config"
 	"github.com/Anastylosis/Spolia/internal/input"
 	"github.com/Anastylosis/Spolia/internal/run"
 	"github.com/Anastylosis/Spolia/site"
@@ -161,14 +162,22 @@ func (m *mcpServer) runLinks(ctx context.Context, j *job, links []input.Link, ho
 		j.note("the state cannot be opened, so only_new will not know this run; check_setup says why")
 	}
 	if how.missing {
-		src, err := librarySource(fromConfig, m.cfg.Library)
+		if err := m.cfg.Library.Check(); err != nil {
+			return configError{err}
+		}
+		for _, name := range how.libraries {
+			if s, ok := m.cfg.Library.Server(name); name != config.LibraryAll && (!ok || s.URL == "") {
+				return mcpInvalid("there is no library %q; the config has: %s", clip(name, 50), serverNames(m.cfg.Library))
+			}
+		}
+		srcs, err := librarySources(how.library(), m.cfg.Library)
 		if err != nil {
 			return &mcpError{Code: "library", Message: "only_missing needs a library: the person can set library.stash.url or library.cove.url in Spolia's config"}
 		}
-		if how.performer != "" && src != "stash" && src != "cove" {
+		if how.performer != "" && !slices.ContainsFunc(srcs, func(s source) bool { return s.server != nil }) {
 			return mcpInvalid("performer needs Stash or Cove as the library; the configured one is a folder, which knows no performers")
 		}
-		if r.Filter, err = missingFilter(ctx, src, m.cfg.Library, how.performer, how.maybe, log.Writer()); err != nil {
+		if r.Filter, err = missingFilter(ctx, srcs, m.cfg.Library, how.performer, how.maybe, log.Writer()); err != nil {
 			return libraryError{err}
 		}
 	}
@@ -591,12 +600,21 @@ func (m *mcpServer) view(of *jobs.Job, in statusArgs) mcpJob {
 type choice struct {
 	onlyNew, full  bool
 	missing, maybe bool
+	libraries      []string
 	performer      string
 	since, until   string
 	types          []string
 	quality        string
 	thumbnails     bool
 	sel            run.Select
+}
+
+// library is the value --missing has for the same choice.
+func (c choice) library() string {
+	if len(c.libraries) == 0 {
+		return fromConfig
+	}
+	return strings.Join(c.libraries, ",")
 }
 
 // key names the choices as filterKey does, so that a link fetched here and on
@@ -609,7 +627,7 @@ func (c choice) key() string {
 		}
 	}
 	if c.missing {
-		add("missing", fromConfig)
+		add("missing", c.library())
 	}
 	if c.maybe {
 		add("maybe", "true")

@@ -114,6 +114,7 @@ func (m *mcpServer) checkLink(_ context.Context, _ *mcp.CallToolRequest, in link
 // choiceArgs choose what is fetched, as the flags of the same purpose do.
 type choiceArgs struct {
 	OnlyMissing  bool     `json:"only_missing,omitempty" jsonschema:"skip videos the person's Stash, Cove or video folder already has"`
+	Libraries    []string `json:"libraries,omitempty" jsonschema:"with only_missing: the libraries to compare with, by name as check_setup lists them (library stash is stash), or all for every one; left out, the ones the person configured"`
 	IncludeMaybe bool     `json:"include_maybe,omitempty" jsonschema:"with only_missing: also fetch videos that only resemble one in the library"`
 	Performer    string   `json:"performer,omitempty" jsonschema:"with only_missing: look for resembling videos only among this performer's, as Stash or Cove names them"`
 	Since        string   `json:"since,omitempty" jsonschema:"only creator posts from this date on, YYYY-MM-DD"`
@@ -125,8 +126,14 @@ type choiceArgs struct {
 
 func (a choiceArgs) read() (choice, error) {
 	how := choice{missing: a.OnlyMissing, maybe: a.IncludeMaybe, performer: strings.TrimSpace(a.Performer), since: a.Since, until: a.Until, thumbnails: a.Thumbnails}
-	if !how.missing && (how.maybe || how.performer != "") {
-		return choice{}, mcpInvalid("include_maybe and performer need only_missing")
+	if !how.missing && (how.maybe || how.performer != "" || len(a.Libraries) > 0) {
+		return choice{}, mcpInvalid("libraries, include_maybe and performer need only_missing")
+	}
+	for _, name := range a.Libraries {
+		if name = strings.TrimSpace(name); name == "" || name == fromConfig || strings.Contains(name, ",") {
+			return choice{}, mcpInvalid("libraries takes one name in each entry")
+		}
+		how.libraries = append(how.libraries, name)
 	}
 	if len(how.performer) > 200 {
 		return choice{}, mcpInvalid("performer is too long")

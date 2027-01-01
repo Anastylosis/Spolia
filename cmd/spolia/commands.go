@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	cove "github.com/Anastylosis/cove-go"
-	stash "github.com/Anastylosis/stash-go"
 	"github.com/spf13/cobra"
 
 	"github.com/Anastylosis/Spolia/internal/config"
@@ -503,37 +501,32 @@ func setupChecks(ctx context.Context, cfg *config.Config, how setup) []check {
 	}
 
 	lc := cfg.Library
-	switch lc.Source {
-	case "":
-	case "stash", "cove":
-		if lc.Source == "stash" && lc.Stash.URL == "" || lc.Source == "cove" && lc.Cove.URL == "" {
-			add("library", fmt.Errorf("library.source is %s, but library.%s.url is not set", lc.Source, lc.Source), "")
-		}
-	default:
-		dir := config.ExpandPath(lc.Source)
-		fi, err := os.Stat(dir)
-		if err == nil && !fi.IsDir() {
-			err = fmt.Errorf("%s is not a folder", dir)
-		}
-		add("library folder", err, dir)
+	if err := lc.Check(); err != nil {
+		add("library", err, "")
+		return checks
 	}
-	if lc.Stash.URL != "" {
-		var opts []stash.Option
-		if k := envValue(lc.Stash.APIKeyEnv); k != "" {
-			opts = append(opts, stash.WithAPIKey(k))
+	if len(lc.Source) > 0 {
+		srcs, err := librarySources(fromConfig, lc)
+		if err != nil {
+			add("library", err, "")
 		}
-		add("library stash", stash.NewClient(lc.Stash.URL, opts...).Ping(ctx), lc.Stash.URL)
+		for _, src := range srcs {
+			if src.server != nil {
+				if src.server.URL == "" {
+					add("library", fmt.Errorf("library.source is %s, but library.%s.url is not set", src.name, src.name), "")
+				}
+				continue
+			}
+			dir := config.ExpandPath(src.name)
+			fi, err := os.Stat(dir)
+			if err == nil && !fi.IsDir() {
+				err = fmt.Errorf("%s is not a folder", dir)
+			}
+			add("library folder", err, dir)
+		}
 	}
-	if lc.Cove.URL != "" {
-		var opts []cove.Option
-		switch {
-		case lc.Cove.Username != "":
-			opts = append(opts, cove.WithLogin(lc.Cove.Username, envValue(lc.Cove.PasswordEnv)))
-		case lc.Cove.APITokenEnv != "":
-			opts = append(opts, cove.WithAPIToken(envValue(lc.Cove.APITokenEnv)))
-		}
-		_, err := cove.NewClient(lc.Cove.URL, opts...).Status(ctx)
-		add("library cove", err, lc.Cove.URL)
+	for _, s := range lc.All() {
+		add("library "+s.Name, pingServer(ctx, s.ServerConfig), s.URL)
 	}
 	return checks
 }

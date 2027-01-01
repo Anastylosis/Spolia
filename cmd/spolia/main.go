@@ -179,11 +179,14 @@ func download(cmd *cobra.Command, args []string, stdin io.Reader, stdout, stderr
 		return exitFailure, usageError{errors.New("--maybe and --performer need --missing")}
 	}
 	if missing != "" {
-		src, err := librarySource(missing, cfg.Library)
+		if err := cfg.Library.Check(); err != nil {
+			return exitFailure, configError{err}
+		}
+		srcs, err := librarySources(missing, cfg.Library)
 		if err != nil {
 			return exitFailure, usageError{err}
 		}
-		if filter, err = missingFilter(ctx, src, cfg.Library, performer, fetchMaybe, stderr); err != nil {
+		if filter, err = missingFilter(ctx, srcs, cfg.Library, performer, fetchMaybe, stderr); err != nil {
 			return exitFailure, libraryError{err}
 		}
 	}
@@ -422,7 +425,7 @@ func addDownloadFlags(f *pflag.FlagSet) {
 	f.Bool("no-resume", false, "don't resume partial downloads")
 	f.String("layout", "", "where files go under the output directory, e.g. '{site}/{album}/{file}'")
 	f.Bool("no-records", false, "don't write a .spolia.json source record beside each file")
-	f.String("missing", "", "fetch only videos your library lacks: --missing (configured library), --missing=stash, --missing=cove or --missing=DIR")
+	f.String("missing", "", "fetch only videos your library lacks: --missing (configured library), --missing=stash, --missing=cove, --missing=all or --missing=DIR, or several with commas")
 	f.Lookup("missing").NoOptDefVal = fromConfig
 	f.Bool("maybe", false, "with --missing, also fetch videos that only resemble a library entry")
 	f.String("performer", "", "with --missing, compare near matches only against this performer's entries")

@@ -83,7 +83,9 @@ the whole listing again.
 
 **Only what the library lacks.** `spolia --missing=stash --dry-run --format json <url>`
 compares the videos with Stash; `--missing=cove` and `--missing=<folder>` work
-too, and `--missing` alone uses the configured library. Write the value with `=`.
+too, and `--missing` alone uses the configured library. Several go with commas, as in
+`--missing=stash,cove`, and `--missing=all` takes every server in the config, which
+`spolia doctor` lists. Write the value with `=`.
 Show the user the `maybe` entries, which only resemble something they have.
 `--maybe` fetches those as well.
 

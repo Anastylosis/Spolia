@@ -107,11 +107,14 @@ same as the [flags](usage.md#cli-flags):
 |---|---|
 | `types` | `--type` |
 | `since`, `until` | `--since`, `--until` |
-| `only_missing`, with `include_maybe` and `performer` | `--missing`, `--maybe`, `--performer` |
+| `only_missing`, with `libraries`, `include_maybe` and `performer` | `--missing`, its value, `--maybe`, `--performer` |
 | `quality` | `--quality` |
 | `thumbnails` | `--thumbnails` |
 | `only_new` (a sync always does this) | `--new` |
 | `full`, with `only_new` or for a sync | `--full` |
+
+`libraries` takes the names of Stash and Cove servers in your config, or `all`. A folder is
+compared with only if `library.source` names it; the assistant cannot choose one.
 
 The options of a preview do not carry over: the assistant has to pass them to the download again.
 

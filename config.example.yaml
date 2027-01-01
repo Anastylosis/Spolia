@@ -45,7 +45,7 @@ records: true
 # The library --missing compares against. Secrets stay in environment
 # variables; only their names go here.
 # library:
-#   source: cove          # stash, cove or a folder path
+#   source: cove          # stash, cove, a folder, a name from servers, all, or a list: [stash, cove]
 #   stash:
 #     url: http://localhost:9999
 #     api_key_env: STASH_API_KEY
@@ -53,6 +53,11 @@ records: true
 #     url: http://localhost:5073
 #     username: me
 #     password_env: COVE_PASSWORD
+#   servers:              # more of them, each under a name you choose
+#     attic:
+#       type: stash       # or cove, with the keys from above
+#       url: http://attic.example:9999
+#       api_key_env: ATTIC_API_KEY
 
 # Memberships for studio sites. Spolia asks on the terminal when a login is
 # missing. Keep this file private (chmod 600) if it holds a password.

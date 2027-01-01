@@ -125,6 +125,17 @@ func TestDoctor(t *testing.T) {
 		t.Errorf("doctor: code %d ok %v failed %v; want only the expired cookies to fail", code, env.OK, failed)
 	}
 
+	attic := fakeCove(t)
+	libs := "library:\n  source: [attic, stash]\n  servers:\n    attic: {type: cove, url: \"" + attic.URL + "\"}\n"
+	_ = os.WriteFile(filepath.Join(cfg, "config.yaml"), []byte(libs), 0o600)
+	if _, _, stderr := cli(t, "doctor"); !strings.Contains(stderr, "✓ library attic") || !strings.Contains(stderr, "library.stash.url is not set") {
+		t.Errorf("doctor with libraries: %s", stderr)
+	}
+	_ = os.WriteFile(filepath.Join(cfg, "config.yaml"), []byte(strings.Replace(libs, "type: cove", "type: cov", 1)), 0o600)
+	if code, _, stderr := cli(t, "doctor"); code == 0 || !strings.Contains(stderr, "library.servers.attic.type") {
+		t.Errorf("doctor with a wrong type: %d %s", code, stderr)
+	}
+
 	_ = os.WriteFile(filepath.Join(cfg, "config.yaml"), []byte("a: 1\na: 2\n"), 0o600)
 	if code, _, _ := cli(t, "doctor"); code == 0 {
 		t.Error("doctor must fail on a config that does not parse")

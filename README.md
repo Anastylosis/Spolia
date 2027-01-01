@@ -61,6 +61,7 @@ Fetch only the videos your Stash, Cove or video folder does not have yet:
 
 ```bash
 spolia --missing=cove 'https://bunkr.cr/a/<id>'
+spolia --missing=all 'https://bunkr.cr/a/<id>'        # every Stash and Cove in your config
 spolia --missing=~/Videos --dry-run 'https://filester.si/f/<slug>'
 ```
 

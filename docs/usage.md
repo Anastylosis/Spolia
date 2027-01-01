@@ -30,7 +30,7 @@ Technical reference for running `spolia`.
 | `--no-resume` | bool | false | Ignore existing `.part` files and restart downloads. |
 | `--layout` | pattern | see [Output behavior](#output-behavior) | Where files go under the output directory, for every link. |
 | `--no-records` | bool | false | Do not write `.spolia.json` source records. |
-| `--missing` | source | off | Fetch only videos your library lacks. Alone it uses the configured library; `--missing=stash`, `--missing=cove` or `--missing=DIR` choose one. See [Only what you are missing](#only-what-you-are-missing). |
+| `--missing` | source | off | Fetch only videos your library lacks. Alone it uses the configured library; `--missing=stash`, `--missing=cove`, `--missing=DIR` or a name from the config choose one, `--missing=stash,cove` several, and `--missing=all` every server. See [Only what you are missing](#only-what-you-are-missing). |
 | `--maybe` | bool | false | With `--missing`, also fetch videos that only resemble a library entry. |
 | `--performer` | name | none | With `--missing`, compare near matches only against this performer's entries. |
 | `--new` | bool | false | Skip files any earlier run fetched, even if they have moved, and stop creator listings at posts seen before. See [Only what is new](#only-what-is-new). |
@@ -150,6 +150,36 @@ library:
                                   # cove.url is set, else stash
 ```
 
+### Several libraries
+
+A video is owned when any of the libraries you name has it:
+
+```bash
+spolia --missing=stash,cove 'https://bunkr.cr/a/<id>'
+spolia --missing=cove,~/Videos 'https://bunkr.cr/a/<id>'   # a server and a folder
+spolia --missing=all 'https://bunkr.cr/a/<id>'             # every Stash and Cove in the config
+```
+
+A second Stash or Cove goes under `servers`, with a name you choose. `source` takes a
+list too, so that a bare `--missing` reads them all:
+
+```yaml
+library:
+  source: [all, ~/Videos]
+  cove:
+    url: http://localhost:5073
+  servers:
+    attic:
+      type: stash
+      url: http://attic.example:9999
+      api_key_env: ATTIC_API_KEY
+```
+
+`all` means the servers, not folders; name those as well. A folder called like a server, or
+`all`, is written as `./all`. If one library cannot be read, the run stops before it
+downloads anything, since it would fetch again what that library has. With `--performer`,
+videos in a folder are never `maybe`, because a folder knows no performers.
+
 ## Only What Is New
 
 Spolia remembers every file it fetched in a small [state](state.md) database.
@@ -209,8 +239,8 @@ spolia doctor          # check everything a run needs
 
 `doctor` checks that the config and its layout patterns parse, the output folder is writable, the
 state opens, every `cookies:` file reads and still holds valid cookies, each
-configured login is accepted by its site (one request), a configured Stash
-or Cove answers, a library folder exists, and `mcp.allow` names only known groups. It changes nothing and exits 1 when a check fails;
+configured login is accepted by its site (one request), every configured Stash
+and Cove answers, a library folder exists, and `mcp.allow` names only known groups. It changes nothing and exits 1 when a check fails;
 `--format json` lists the checks for scripts.
 
 ## Examples
