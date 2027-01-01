@@ -10,3 +10,8 @@ license: GPL-3.0-only
 contents:
   - src: dist/spolia
     dst: /usr/bin/spolia
+  # Both come from the release workflow.
+  - src: dist/LICENSE
+    dst: /usr/share/doc/spolia/LICENSE
+  - src: dist/THIRD_PARTY_LICENSES.txt
+    dst: /usr/share/doc/spolia/THIRD_PARTY_LICENSES.txt
