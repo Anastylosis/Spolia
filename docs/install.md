@@ -1,11 +1,18 @@
 # Installing Spolia
 
-Pick one install route. Homebrew and the Linux packages are the easiest to keep up to date, pre-built release binaries need nothing installed, Docker is useful for isolated runs, and source builds are best for development.
+Pick one install route. Homebrew, Scoop and the Linux packages are the easiest to keep up to date, pre-built release binaries need nothing installed, Docker is useful for isolated runs, and source builds are best for development.
 
 ## Homebrew (macOS and Linux)
 
 ```bash
 brew install anastylosis/tap/spolia
+```
+
+## Scoop (Windows)
+
+```powershell
+scoop bucket add anastylosis https://github.com/Anastylosis/homebrew-tap
+scoop install anastylosis/spolia
 ```
 
 ## Pre-built binary
