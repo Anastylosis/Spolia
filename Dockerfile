@@ -24,6 +24,8 @@ FROM alpine:3.24
 RUN apk add --no-cache ca-certificates \
     && mkdir -p /config /state && chmod 1777 /config /state
 COPY --from=builder /spolia /usr/local/bin/spolia
+# The publish workflow generates the second file; a build without it passes too.
+COPY LICENSE THIRD_PARTY_LICENSES.tx[t] /usr/share/doc/spolia/
 # Config in /config/spolia/, the state (what --new remembers) in /state/spolia/.
 ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/state
 ENTRYPOINT ["spolia"]
